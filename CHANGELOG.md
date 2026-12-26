@@ -7,6 +7,8 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]: 0.4.0
 
+**Breaking for implementors of `SipClientInterface`**, which gains three methods. Nothing changes for callers.
+
 The generated classes now come from `livekit/protocol` **v1.56.0**, up from v1.52.0. No class, method or field
 was removed, and no call in this package changed. One generated constant has a new value,
 `DataTrackExtensionID::DTEI_PARTICIPANT_SID`, which nothing here sends.
@@ -19,15 +21,26 @@ was removed, and no call in this package changed. One generated constant has a n
 
 ### Added
 
+- Sensitive input on a SIP call, for a caller who has to key in a card number or a PIN. LiveKit Cloud only.
+  `SipClient::startSipSensitiveInput()` silences the caller's voice and keeps their keypad digits from everyone
+  whose token does not list `call_input` in the new `VideoGrant::$canReceiveSensitiveData`, until
+  `stopSipSensitiveInput()`. `listSipSensitiveInputs()` returns the ones that are active. Failover never
+  repeats a start: a second one would keep the caller silenced after the first was stopped.
+- `dialtone` on `CreateSipParticipantOptions` and `TransferSipParticipantOptions`, a `SIPDialtone` constant. It
+  plays the ringback of one country, or of the country being called, where `playDialtone` knows only the ETSI
+  tone. When both are set `dialtone` wins, even as `SIP_DIALTONE_DISABLED`; the Node SDK lets
+  `playDialtone: true` override that one.
+- `AgentEndpointGrant`, `AgentThreadGrant` and `AgentDatabaseGrant`, for the claims `agentEndpoint`,
+  `agentThread` and `agentDatabase`. Each has a method on `AccessToken`, `addAgentEndpointGrant()` and so on.
+- `ObservabilityGrant::$clientWrite`, which permits publishing the telemetry of a client SDK and nothing else.
 - `WebhookEventType::AgentJobPending`, for the `agent_job_pending` event.
 
 ### Changed
 
 - A webhook about a cancelled agent job says `JobStatus::JS_CANCELLED`. The older classes did not know that
   status and read it as `JS_PENDING`, a job still waiting to start.
-- `playDialtone` is deprecated upstream in favour of a choice of tones, which this package does not offer yet.
-  It still works. What is new is the silenced `E_USER_DEPRECATED` its generated setter raises, which an error
-  handler that logs those will show.
+- `playDialtone` is deprecated upstream in favour of `dialtone`. It still works. What is new is the silenced
+  `E_USER_DEPRECATED` its generated setter raises, which an error handler that logs those will show.
 - `AgentGrant::$databaseAdmin` was removed upstream in v1.54.1, so a LiveKit from then on ignores it. The
   option stays for one that is older.
 

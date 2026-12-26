@@ -80,7 +80,7 @@ arguments — the one exception is `EgressBaseOptions`, an `abstract readonly` b
 shapes extend. Returns are the generated `LiveKit\Proto\*` messages, except list RPCs, which are unwrapped
 to plain PHP arrays.
 
-**A list response is unwrapped only when it holds nothing else.** Seven of the nine carry one field, so
+**A list response is unwrapped only when it holds nothing else.** Eight of the ten carry one field, so
 `listRooms()` returns `Room[]` and nothing is lost. `ListEgressResponse` and `ListIngressResponse` also
 carry `next_page_token`, so `listEgress()` and `listIngress()` return the message — the shape Go, Python
 and Ruby return, and the reason those two are not arrays.
@@ -115,7 +115,7 @@ elsewhere:
   sets, and is sent alone to prove it. Derived the same way. An enum option is also held to refusing a value
   its enum does not define.
 - **`ProtoGenerationTest`** — fails if a file in `src/Proto/` or `metadata/` was not written by `protoc`.
-- **`ReadmeCodeBlocksTest`** — parses all 33 PHP blocks in `README.md` and checks every class, named
+- **`ReadmeCodeBlocksTest`** — parses every PHP block in `README.md` and checks every class, named
   argument, constant and resolvable method call exists. Its `FRAGMENTS` map exempts blocks by their first
   two lines *verbatim*, so editing one of those lines means updating the key.
 - **`ReadmeExamplesTest`** — runs the README's dependency-injection example and checks the interface table.
@@ -166,9 +166,11 @@ Documented across `README.md` and `CHANGELOG.md`, and not bugs to fix:
   throws in the case its own docblock documents.
 - A `SipCallError` is never replayed by failover — SIP status metadata means the callee answered.
   `createSipParticipant()` is not replayed when LiveKit did not answer (`replayUnanswered: false`), and
-  `transferSipParticipant()`, `dialWhatsAppCall()` and `performRpc()` are not replayed at all
-  (`replayable: false`). The difference is whether LiveKit's own 5xx means that nothing happened: for a dial
-  it does since livekit/sip#736, and for a method that ran and threw it does not.
+  `transferSipParticipant()`, `dialWhatsAppCall()`, `performRpc()` and `startSipSensitiveInput()` are not
+  replayed at all (`replayable: false`). The difference is whether LiveKit's own 5xx means that nothing
+  happened: for a dial it does since livekit/sip#736, and for a method that ran and threw it does not.
+- `dialtone: SIPDialtone::SIP_DIALTONE_DISABLED` beside `playDialtone: true` plays no tone. Node sends both, and
+  LiveKit reads the pair as the ETSI tone, because on the wire a 0 is an unset field too.
 - An HTTP 451 region-pin redirect is followed; no official SDK implements this yet.
 - `listEgress()` and `listIngress()` return the response message, not an array, which is what Go, Python
   and Ruby do and what Node does not — Node unwraps and drops the cursor, leaving a caller holding a page

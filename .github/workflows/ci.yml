@@ -141,10 +141,10 @@ jobs:
 
       # --fail-on-skipped is the point of this step, not a detail, and it was
       # measured rather than assumed. Without it, a run with the environment
-      # missing skips all 143 tests, asserts nothing, and exits 0 under the words
+      # missing skips every test, asserts nothing, and exits 0 under the words
       # "OK, but some tests were skipped" -- a green check over an empty run. With
       # it the same run exits 1, and so does a half-configured one with only the
-      # URL set. With the server up it exits 0 on 143 tests and 695 assertions.
+      # URL set. With the server up it exits 0 and has run them all.
       #
       # It is safe here only because a skip in this suite can mean one thing:
       # MockServerTestCase's check for LIVEKIT_TEST_SERVER_URL and

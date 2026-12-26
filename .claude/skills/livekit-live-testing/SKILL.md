@@ -44,9 +44,10 @@ own timeout and closes itself, so leave it — see the note below before treatin
 it as a leak.
 
 **Must be aimed so the server refuses.** Every egress start, `createSipParticipant()`,
-`transferSipParticipant()`, and the WhatsApp connector calls. Aim them at an object
-that does not exist — a room, a trunk id, a participant — so the server fails the
-lookup before it acts. The expected Twirp code is then the assertion, and a good
+`transferSipParticipant()`, the WhatsApp connector calls, and the three for sensitive
+input, which silence whoever is on the phone. Aim them at an object that does not
+exist — a room, a trunk id, a participant, a call — so the server fails the lookup
+before it acts. The expected Twirp code is then the assertion, and a good
 one: a `not_found` for something genuinely absent proves the route exists, the
 message encoded into something the server decoded, and the grant was accepted. A
 wrong route, a mis-encoded field or a missing grant fails as `bad_route`,

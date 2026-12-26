@@ -14,4 +14,10 @@ final class ObservabilityGrantTest extends TestCase
         self::assertSame(['write' => true], new ObservabilityGrant(write: true)->toArray());
         self::assertSame([], new ObservabilityGrant()->toArray());
     }
+
+    /** The narrower of the two: written as `write` it would open every route there is. */
+    public function test_client_telemetry_is_a_permission_of_its_own(): void
+    {
+        self::assertSame(['clientWrite' => true], new ObservabilityGrant(clientWrite: true)->toArray());
+    }
 }

@@ -5,7 +5,8 @@ declare(strict_types=1);
 namespace LiveKit\Grants;
 
 /**
- * The `sip` claim. `admin` grants all SIP features; `call` grants outbound dialing.
+ * The `sip` claim. `admin` grants all SIP features; `call` grants outbound dialing and
+ * sensitive input.
  */
 final readonly class SIPGrant
 {

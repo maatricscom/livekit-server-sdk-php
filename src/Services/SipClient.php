@@ -30,14 +30,18 @@ use LiveKit\Proto\GetSIPInboundTrunkRequest;
 use LiveKit\Proto\GetSIPInboundTrunkResponse;
 use LiveKit\Proto\GetSIPOutboundTrunkRequest;
 use LiveKit\Proto\GetSIPOutboundTrunkResponse;
+use LiveKit\Proto\ListSensitiveInputsResponse;
 use LiveKit\Proto\ListSIPDispatchRuleRequest;
 use LiveKit\Proto\ListSIPDispatchRuleResponse;
 use LiveKit\Proto\ListSIPInboundTrunkRequest;
 use LiveKit\Proto\ListSIPInboundTrunkResponse;
 use LiveKit\Proto\ListSIPOutboundTrunkRequest;
 use LiveKit\Proto\ListSIPOutboundTrunkResponse;
+use LiveKit\Proto\ListSIPSensitiveInputsRequest;
 use LiveKit\Proto\ListSIPTrunkRequest;
 use LiveKit\Proto\ListSIPTrunkResponse;
+use LiveKit\Proto\SensitiveInputInfo;
+use LiveKit\Proto\SIPDialtone;
 use LiveKit\Proto\SIPDispatchRule;
 use LiveKit\Proto\SIPDispatchRuleInfo;
 use LiveKit\Proto\SIPDispatchRuleUpdate;
@@ -51,6 +55,9 @@ use LiveKit\Proto\SIPOutboundTrunkUpdate;
 use LiveKit\Proto\SIPParticipantInfo;
 use LiveKit\Proto\SIPTransport;
 use LiveKit\Proto\SIPTrunkInfo;
+use LiveKit\Proto\StartSIPSensitiveInputRequest;
+use LiveKit\Proto\StopSensitiveInputResponse;
+use LiveKit\Proto\StopSIPSensitiveInputRequest;
 use LiveKit\Proto\TransferSIPParticipantRequest;
 use LiveKit\Proto\TransferSIPParticipantResponse;
 use LiveKit\Proto\UpdateSIPDispatchRuleRequest;
@@ -60,11 +67,9 @@ use LiveKit\Proto\UpdateSIPOutboundTrunkRequest;
 /**
  * Client for the LiveKit SIP API.
  *
- * Implements 16 of the 19 live RPCs of the livekit.SIP service plus the three
- * partial-update convenience wrappers of the Node SDK (updateSipDispatchRuleFields,
- * updateSipInboundTrunkFields, updateSipOutboundTrunkFields). The other three came with
- * livekit/protocol v1.56.0, for LiveKit Cloud only, and have no method yet:
- * StartSIPSensitiveInput, StopSIPSensitiveInput and ListSIPSensitiveInputs.
+ * Implements the 19 live RPCs of the livekit.SIP service plus the three partial-update
+ * convenience wrappers of the Node SDK (updateSipDispatchRuleFields,
+ * updateSipInboundTrunkFields, updateSipOutboundTrunkFields).
  *
  * There is no createSipTrunk(): at livekit/protocol v1.52.0 the RPC is commented out in
  * livekit_sip.proto and marked DELETED, so POSTing to /twirp/livekit.SIP/CreateSIPTrunk
@@ -829,10 +834,7 @@ final class SipClient extends ServiceBase implements SipClientInterface
 
         // play_ringtone and play_dialtone are both deprecated upstream and have the same
         // effect, so the older option is folded into the newer field.
-        $playDialtone = $options->playDialtone ?? $options->playRingtone;
-        if ($playDialtone !== null) {
-            $request->setPlayDialtone($playDialtone);
-        }
+        self::setDialtone($request, $options->dialtone, $options->playDialtone ?? $options->playRingtone);
 
         if ($options->headers !== null) {
             $request->setHeaders($options->headers);
@@ -910,9 +912,8 @@ final class SipClient extends ServiceBase implements SipClientInterface
         $request->setTransferTo($transferTo);
         $request->setRingingTimeout(new Duration()->setSeconds($ringingTimeout));
 
-        if ($options->playDialtone !== null) {
-            $request->setPlayDialtone($options->playDialtone);
-        }
+        self::setDialtone($request, $options->dialtone, $options->playDialtone);
+
         if ($options->headers !== null) {
             $request->setHeaders($options->headers);
         }
@@ -931,5 +932,122 @@ final class SipClient extends ServiceBase implements SipClientInterface
         );
 
         return $response;
+    }
+
+    /**
+     * Starts a sensitive input on a call, so that the caller can key in a card number or a
+     * PIN without the whole room getting it. LiveKit Cloud only.
+     *
+     * Until every sensitive input on the call is stopped, the caller's voice is silenced
+     * and their keypad digits reach only the participants whose token lists 'call_input' in
+     * VideoGrant::$canReceiveSensitiveData.
+     *
+     * Sent once: failover does not repeat it. Every start opens an input of its own, so a
+     * second one would keep the caller silenced after the first was stopped, and nobody
+     * would have its id. After a timeout or a 5xx, look for one with
+     * listSipSensitiveInputs() and stop it before starting again.
+     *
+     * When LiveKit refuses, getMeta()['sensitive_input_reason'] on the exception says why,
+     * as the name of a LiveKit\Proto\SensitiveInputErrorReason constant:
+     * SIE_CALL_NOT_ANSWERED, for one.
+     *
+     * @param string $sipCallId SIPParticipantInfo::getSipCallId(), or the sip.callID
+     *                          attribute of the participant
+     *
+     * @throws \LiveKit\Exceptions\TwirpException
+     */
+    public function startSipSensitiveInput(string $sipCallId): SensitiveInputInfo
+    {
+        $request = new StartSIPSensitiveInputRequest();
+        $request->setSipCallId($sipCallId);
+
+        $response = $this->rpc(
+            self::SERVICE,
+            'StartSIPSensitiveInput',
+            $request,
+            SensitiveInputInfo::class,
+            $this->authHeader(new VideoGrant(), new SIPGrant(call: true)),
+            replayable: false,
+        );
+
+        return $response;
+    }
+
+    /**
+     * Stops one sensitive input. The caller is heard again once the call has none left.
+     * LiveKit Cloud only.
+     *
+     * Stopping one that is already stopped succeeds.
+     *
+     * @param string $sipCallId        the call it was started on
+     * @param string $sensitiveInputId SensitiveInputInfo::getSensitiveInputId(), from
+     *                                 startSipSensitiveInput()
+     *
+     * @throws \LiveKit\Exceptions\TwirpException
+     */
+    public function stopSipSensitiveInput(string $sipCallId, string $sensitiveInputId): StopSensitiveInputResponse
+    {
+        $request = new StopSIPSensitiveInputRequest();
+        $request->setSipCallId($sipCallId);
+        $request->setSensitiveInputId($sensitiveInputId);
+
+        $response = $this->rpc(
+            self::SERVICE,
+            'StopSIPSensitiveInput',
+            $request,
+            StopSensitiveInputResponse::class,
+            $this->authHeader(new VideoGrant(), new SIPGrant(call: true)),
+        );
+
+        return $response;
+    }
+
+    /**
+     * Lists the sensitive inputs active on a call. LiveKit Cloud only.
+     *
+     * @return list<SensitiveInputInfo>
+     *
+     * @throws \LiveKit\Exceptions\TwirpException
+     */
+    public function listSipSensitiveInputs(string $sipCallId): array
+    {
+        $request = new ListSIPSensitiveInputsRequest();
+        $request->setSipCallId($sipCallId);
+
+        $response = $this->rpc(
+            self::SERVICE,
+            'ListSIPSensitiveInputs',
+            $request,
+            ListSensitiveInputsResponse::class,
+            $this->authHeader(new VideoGrant(), new SIPGrant(call: true)),
+        );
+
+        $inputs = [];
+        foreach ($response->getSensitiveInputs() as $input) {
+            $inputs[] = $input;
+        }
+
+        return $inputs;
+    }
+
+    /**
+     * Writes the tone a dial or a transfer plays. $dialtone wins over $playDialtone.
+     *
+     * LiveKit goes by play_dialtone when dialtone is 0, and 0 is both a field nobody set and
+     * SIP_DIALTONE_DISABLED. Sent together, "no tone" would play the ETSI one, so there
+     * play_dialtone is left out. Beside any other tone it is sent as well: a LiveKit from
+     * before dialtone reads nothing else.
+     */
+    private static function setDialtone(
+        CreateSIPParticipantRequest|TransferSIPParticipantRequest $request,
+        ?int $dialtone,
+        ?bool $playDialtone,
+    ): void {
+        if ($dialtone !== null) {
+            $request->setDialtone(ProtoEnum::check(SIPDialtone::class, $dialtone, 'dialtone'));
+        }
+        if ($playDialtone !== null && $dialtone !== SIPDialtone::SIP_DIALTONE_DISABLED) {
+            $request->setPlayDialtone($playDialtone);
+        }
     }
 }

@@ -6,7 +6,10 @@ namespace LiveKit;
 
 use Firebase\JWT\JWT;
 use LiveKit\Exceptions\ConfigurationException;
+use LiveKit\Grants\AgentDatabaseGrant;
+use LiveKit\Grants\AgentEndpointGrant;
 use LiveKit\Grants\AgentGrant;
+use LiveKit\Grants\AgentThreadGrant;
 use LiveKit\Grants\ClaimGrants;
 use LiveKit\Grants\InferenceGrant;
 use LiveKit\Grants\ObservabilityGrant;
@@ -127,6 +130,27 @@ final class AccessToken
     public function addObservabilityGrant(ObservabilityGrant $grant): self
     {
         $this->grants->setObservability($grant);
+
+        return $this;
+    }
+
+    public function addAgentEndpointGrant(AgentEndpointGrant $grant): self
+    {
+        $this->grants->setAgentEndpoint($grant);
+
+        return $this;
+    }
+
+    public function addAgentThreadGrant(AgentThreadGrant $grant): self
+    {
+        $this->grants->setAgentThread($grant);
+
+        return $this;
+    }
+
+    public function addAgentDatabaseGrant(AgentDatabaseGrant $grant): self
+    {
+        $this->grants->setAgentDatabase($grant);
 
         return $this;
     }

@@ -71,7 +71,7 @@ The namespace is the deciding question, and it follows from who governs the clas
 
 | | governed by | namespace root | contents |
 |---|---|---|---|
-| `src/` (excluding `Proto/`) | this package | `LiveKit\` | 70 hand-written files, plus `ProtocolVersion.php` |
+| `src/` (excluding `Proto/`) | this package | `LiveKit\` | 73 hand-written files, plus `ProtocolVersion.php` |
 | `src/Proto/` | `livekit/protocol`'s `.proto` files | `LiveKit\` | nothing but protoc's output |
 | `metadata/` | the protobuf runtime | `GPBMetadata\` | descriptors, one per `.proto` |
 
@@ -179,10 +179,11 @@ vendor/bin/phpunit --testsuite mock-server
 Without Docker, build it from source instead. Note the first line: `go install` does **not** work here,
 because `livekit/livekit`'s `go.mod` carries `replace` directives and Go refuses to install a package
 whose module would be interpreted differently as a dependency than as the main module. Cloning makes it
-the main module, which is what the refusal is asking for.
+the main module, which is what the refusal is asking for. Take v1.14.0 or later: an older mock does not know
+the sensitive-input RPCs, and `RpcSweepTest` says so.
 
 ```bash
-git clone --depth 1 --branch v1.13.7 https://github.com/livekit/livekit.git
+git clone --depth 1 --branch v1.14.1 https://github.com/livekit/livekit.git
 cd livekit && go build -o test-server ./cmd/test-server
 LK_TEST_SERVER_API_SECRET=test-server-secret-not-a-real-credential ./test-server
 ```
@@ -199,7 +200,7 @@ given.
 
 Both variables are required, and each test skips itself if either is missing. CI therefore runs this suite
 with `--fail-on-skipped`. Measured, so that the flag is not folklore: with the environment gone, the suite
-skips all 143 tests, asserts nothing and exits **0** — under the words "OK, but some tests were skipped",
+skips every test, asserts nothing and exits **0** — under the words "OK, but some tests were skipped",
 which is what makes it dangerous — and with the flag the same run exits **1**, as does a half-configured
 one with only the URL set. Keep that flag.
 

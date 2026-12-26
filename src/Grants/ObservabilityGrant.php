@@ -5,12 +5,15 @@ declare(strict_types=1);
 namespace LiveKit\Grants;
 
 /**
- * The `observability` claim. `write` grants publishing observability data.
+ * The `observability` claim. `write` grants publishing observability data of every kind;
+ * `clientWrite` only the telemetry of a client SDK, which `write` already covers.
  */
 final readonly class ObservabilityGrant
 {
-    public function __construct(public bool $write = false)
-    {
+    public function __construct(
+        public bool $write = false,
+        public bool $clientWrite = false,
+    ) {
     }
 
     /**
@@ -18,6 +21,16 @@ final readonly class ObservabilityGrant
      */
     public function toArray(): array
     {
-        return $this->write ? ['write' => true] : [];
+        $grant = [];
+
+        if ($this->write) {
+            $grant['write'] = true;
+        }
+
+        if ($this->clientWrite) {
+            $grant['clientWrite'] = true;
+        }
+
+        return $grant;
     }
 }

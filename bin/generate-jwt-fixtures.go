@@ -45,6 +45,9 @@ func main() {
 		livekit.TrackSource_CAMERA,
 		livekit.TrackSource_SCREEN_SHARE_AUDIO,
 	})
+	everyVideoGrant.SetCanReceiveSensitiveData([]livekit.SensitivityClass{
+		livekit.SensitivityClass_SC_CALL_INPUT,
+	})
 
 	cases := map[string]*auth.AccessToken{
 		"join_room": auth.NewAccessToken(key, secret).
@@ -67,9 +70,8 @@ func main() {
 			SetVideoGrant(&auth.VideoGrant{}).
 			SetSIPGrant(&auth.SIPGrant{Call: true}),
 
-		// Every claim and every grant field the PHP package shares with LiveKit. LiveKit
-		// ignores a name it does not know, so one spelled differently in PHP would only be
-		// missing its effect.
+		// Every claim and every grant field there is. LiveKit ignores a name it does not
+		// know, so one spelled differently in PHP would only be missing its effect.
 		"everything": auth.NewAccessToken(key, secret).
 			SetIdentity("carol").
 			SetName("Carol").
@@ -80,7 +82,27 @@ func main() {
 			SetSIPGrant(&auth.SIPGrant{Admin: true, Call: true}).
 			SetAgentGrant(&auth.AgentGrant{Admin: true, SimulationAdmin: true, DispatchAdmin: true}).
 			SetInferenceGrant(&auth.InferenceGrant{Perform: true}).
-			SetObservabilityGrant(&auth.ObservabilityGrant{Write: true}).
+			SetObservabilityGrant(&auth.ObservabilityGrant{Write: true, ClientWrite: true}).
+			SetAgentEndpointGrant(&auth.AgentEndpointGrant{Call: true, AgentName: "support", Deployment: "eu"}).
+			SetAgentThreadGrant(&auth.AgentThreadGrant{
+				All:       true,
+				Scope:     "my-scope",
+				ThreadIDs: []string{"thread-1", "thread-2"},
+				List:      true,
+				Create:    true,
+				Write:     true,
+				Read:      true,
+				Delete:    true,
+				SQL:       true,
+			}).
+			SetAgentDatabaseGrant(&auth.AgentDatabaseGrant{
+				DatabaseIDs: []string{"DB_1", "DB_2"},
+				Read:        true,
+				Write:       true,
+				Delete:      true,
+				Create:      true,
+				List:        true,
+			}).
 			SetMetadata(`{"tier":"gold"}`).
 			SetAttributes(map[string]string{"seat": "3A"}).
 			SetSha256("Zm9vYmFy").

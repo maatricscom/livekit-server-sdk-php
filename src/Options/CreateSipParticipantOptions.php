@@ -21,8 +21,9 @@ final readonly class CreateSipParticipantOptions
      * @param string|null                $toUserOverride        replaces the user part of the To header only
      * @param array<string, string>|null $participantAttributes attached to the created participant
      * @param string|null                $dtmf                  extension digits; 'w' adds a 0.5s delay
-     * @param bool|null                  $playDialtone          deprecated upstream in favour of a choice of tones, which this
-     *                                                          package does not offer yet; LiveKit plays its ETSI tone for it
+     * @param bool|null                  $playDialtone          deprecated upstream in favour of $dialtone; true plays the ETSI
+     *                                                          tone. A LiveKit built from a protocol before v1.53.2 knows only
+     *                                                          this one, so set both to get a tone out of either
      * @param bool|null                  $playRingtone          deprecated upstream; $playDialtone wins when both are set
      * @param array<string, string>|null $headers               SIP X-* headers sent as-is on the INVITE
      * @param int|null                   $includeHeaders        a LiveKit\Proto\SIPHeaderOptions constant
@@ -31,6 +32,9 @@ final readonly class CreateSipParticipantOptions
      * @param int|null                   $mediaEncryption       a LiveKit\Proto\SIPMediaEncryption constant; deprecated upstream in favour of $media->getEncryption()
      * @param int|null                   $timeout               HTTP request timeout in seconds. NOT a proto field: it is a
      *                                                          transport-level knob. See SipClient::dialRequestTimeout().
+     * @param int|null                   $dialtone              a LiveKit\Proto\SIPDialtone constant: what the room hears while
+     *                                                          the phone rings. Wins over $playDialtone when both are set,
+     *                                                          SIP_DIALTONE_DISABLED included
      */
     public function __construct(
         public ?string $fromNumber = null,
@@ -53,6 +57,7 @@ final readonly class CreateSipParticipantOptions
         public ?int $mediaEncryption = null,
         public ?SIPMediaConfig $media = null,
         public ?int $timeout = null,
+        public ?int $dialtone = null,
     ) {
     }
 }
