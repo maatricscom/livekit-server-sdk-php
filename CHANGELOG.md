@@ -10,7 +10,8 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 **Breaking for implementors of two client interfaces.** `SipClientInterface` gains three methods, and
 `EgressClientInterface::updateStream()` a fourth parameter. Every existing call stays as it is. A `match`
 without a `default` needs an arm for each value its enum gained; `WebhookEventType` and `JobStatus` gained one.
-If you pass in no HTTP client, a call to a server that does not answer now ends. See *Changed*.
+If you pass in no HTTP client, a call to a server that does not answer now ends, and one that is answered with a
+redirect fails on Symfony's client too. See *Changed* and *Security*.
 
 The generated classes now come from `livekit/protocol` **v1.56.0**, up from v1.52.0. No class, method or field
 was removed. One generated constant has a new value, `DataTrackExtensionID::DTEI_PARTICIPANT_SID`, which nothing
@@ -21,6 +22,10 @@ here sends.
 - `AccessToken::toJwt()` refuses a credential in the three egress configurations v1.56.0 adds to a room
   configuration: `room_egress`, `participant_egress` and `track_egress`. They take the same storage secrets
   and stream URLs as the older three, and LiveKit's Go SDK does not check them.
+- The Symfony HTTP client this package finds for itself no longer follows redirects. On a 307 or a 308 it sent
+  the body of the request along, wherever it pointed, and that can hold a SIP password or a storage secret. The
+  token stayed behind. The call throws a `TwirpException` that names the target instead, as it always has with
+  Guzzle. A client you pass in is not touched: create Symfony's with `max_redirects` set to 0.
 
 ### Added
 

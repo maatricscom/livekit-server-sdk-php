@@ -52,8 +52,9 @@ composer require maatrics/livekit-server-sdk-php guzzlehttp/guzzle
 ```
 
 Declining the plugin is the one case worth knowing about. The install still succeeds, because
-`php-http/discovery` satisfies the requirement on paper, but nothing is left that can send a request and the
-first call raises `Http\Discovery\Exception\NotFoundException`. Installing any client clears it.
+`php-http/discovery` satisfies the requirement on paper, but nothing is left that can send a request, and
+creating a client raises a `LiveKit\Exceptions\ConfigurationException` that says so. Installing any client
+clears it.
 
 ### The protobuf C extension
 
@@ -322,6 +323,11 @@ $livekit = new LiveKit\LiveKitAPI(
     httpClient: new Client(['timeout' => 40]),
 );
 ```
+
+Turn redirects off as well if it is Symfony's, with `HttpClient::create(['max_redirects' => 0])`. Left alone it
+follows a redirect and sends the body of the request along on a 307 or a 308, with whatever SIP password or
+storage secret is in it. It keeps the token back. The Symfony client this package finds for itself is set that
+way already, and Guzzle follows none here.
 
 Without a timeout there, `requestTimeout` bounds the work on the server and nothing else. The same failing
 call, measured against a live Cloud project with a client that had none:

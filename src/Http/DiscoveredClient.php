@@ -12,11 +12,11 @@ use Psr\Http\Message\ResponseInterface;
 use Symfony\Component\HttpClient\Psr18Client as SymfonyClient;
 
 /**
- * The HTTP client discovery found, held to a time limit.
+ * The HTTP client discovery found, held to a time limit and to the host it was given.
  *
  * Nobody configured this one, and left alone Guzzle waits forever for a server that does
- * not answer. A client the application passed in is never wrapped: its timeout is the
- * application's to choose.
+ * not answer, and Symfony's client goes where a redirect sends it. A client the application
+ * passed in is never wrapped: how it is set up is the application's to choose.
  *
  * Neither library is a dependency. Naming a class that is not installed does no harm here,
  * because nothing asks for it to be loaded.
@@ -35,9 +35,14 @@ final readonly class DiscoveredClient implements TimeLimitedClient
      */
     public static function wrap(ClientInterface $client): ClientInterface
     {
-        return $client instanceof GuzzleClient
-            || (method_exists($client, 'withOptions') && $client instanceof SymfonyClient)
-            ? new self($client)
+        if ($client instanceof GuzzleClient) {
+            return new self($client);
+        }
+
+        // Symfony's client follows redirects. It leaves the token behind, but a 307 takes the
+        // body along, with a SIP password or a storage secret in it.
+        return method_exists($client, 'withOptions') && $client instanceof SymfonyClient
+            ? new self($client->withOptions(['max_redirects' => 0]))
             : $client;
     }
 

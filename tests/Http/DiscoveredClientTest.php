@@ -115,6 +115,27 @@ final class DiscoveredClientTest extends TestCase
         self::assertSame($expected, $limited);
     }
 
+    /**
+     * Symfony's client follows a redirect unless told not to, and leaves the token behind
+     * but not the body: a 307 took a SIP password or a storage secret wherever it pointed.
+     */
+    #[RequiresMethod(SymfonyClient::class, 'withOptions')]
+    public function test_symfony_does_not_follow_a_redirect_with_or_without_a_limit(): void
+    {
+        $redirects = [];
+        $client = $this->limited(self::symfony(
+            static function (string $method, string $url, array $options) use (&$redirects): MockResponse {
+                $redirects[] = $options['max_redirects'];
+
+                return new MockResponse('', ['http_code' => 307]);
+            },
+        ));
+
+        self::assertSame(307, $client->sendRequest($this->request())->getStatusCode());
+        self::assertSame(307, $client->sendWithin($this->request(), 12)->getStatusCode());
+        self::assertSame([0, 0], $redirects);
+    }
+
     public function test_a_client_it_does_not_know_is_left_alone(): void
     {
         $client = new MockHttpClient();

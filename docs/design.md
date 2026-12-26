@@ -301,7 +301,9 @@ stays open for longer than any limit that would suit the others. PSR-18 cannot c
 Symfony's. In Guzzle's that means `send()` instead of `sendRequest()`, with redirects and HTTP errors turned
 off as `sendRequest()` has them: following a redirect would hand the token to whatever it points at. In Symfony's
 it means two options, since `max_duration` is the limit but `timeout`, how long the connection may be silent,
-is 60 seconds by default and would end a longer ring first.
+is 60 seconds by default and would end a longer ring first. Symfony's client follows redirects by itself. It
+keeps the token back but not the body, which can hold a SIP password or a storage secret, so that is turned off
+for the client as a whole.
 
 Reading the body belongs to the request. Symfony's client returns once it has the headers, so a connection can
 break, or the time run out, while the body is read. PSR-7 reports that as a `RuntimeException`, and some
