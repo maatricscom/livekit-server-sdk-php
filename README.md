@@ -358,12 +358,12 @@ $livekit->room->updateRoomMetadata('my-room', '{"stage":"q-and-a"}');
 the inverse of the rest of this package, where your server calls LiveKit.
 
 > [!WARNING]
-> `PerformRpcResponse` carries a payload and nothing else — the proto has no error field — and a call
-> aimed at an identity that is not in the room comes back **successful with an empty payload** rather
-> than raising. Measured against a live Cloud deployment, it returns in about 0.13 s and ignores the
-> `responseTimeoutMs` you passed. So an empty payload does not tell you the client replied with nothing:
-> it may equally mean there was no client. If that distinction matters, confirm the participant with
-> `getParticipant()` first, or have the client answer with something that is never empty.
+> A call aimed at an identity that is not in the room raises a `TwirpException` with the code `not_found` on
+> LiveKit Cloud today. In September 2026 it still came back **successful with an empty payload**, and a
+> deployment that has not caught up may do so yet. `PerformRpcResponse` carries a payload and nothing else —
+> the proto has no error field — so there an empty payload can mean that the client replied with nothing, or
+> that there was no client. If you have to tell the two apart on such a deployment, confirm the participant
+> with `getParticipant()` first, or have the client answer with something that is never empty.
 
 > [!NOTE]
 > `forwardParticipant()` and `moveParticipant()` are LiveKit Cloud only; an open-source server answers
