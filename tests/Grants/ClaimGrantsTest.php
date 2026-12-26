@@ -98,6 +98,41 @@ final class ClaimGrantsTest extends TestCase
         );
     }
 
+    /** @return iterable<string, array{\Closure(ClaimGrants): ClaimGrants}> */
+    public static function blankClaims(): iterable
+    {
+        yield 'identity' => [static fn (ClaimGrants $g): ClaimGrants => $g->setIdentity('')];
+        yield 'name' => [static fn (ClaimGrants $g): ClaimGrants => $g->setName('')];
+        yield 'kind' => [static fn (ClaimGrants $g): ClaimGrants => $g->setKind('')];
+        yield 'kindDetails' => [static fn (ClaimGrants $g): ClaimGrants => $g->setKindDetails([])];
+        yield 'metadata' => [static fn (ClaimGrants $g): ClaimGrants => $g->setMetadata('')];
+        yield 'sha256' => [static fn (ClaimGrants $g): ClaimGrants => $g->setSha256('')];
+        yield 'roomPreset' => [static fn (ClaimGrants $g): ClaimGrants => $g->setRoomPreset('')];
+    }
+
+    /**
+     * Go's omitempty, which drops a blank value as well as an absent one.
+     *
+     * @param \Closure(ClaimGrants): ClaimGrants $blank
+     */
+    #[DataProvider('blankClaims')]
+    public function test_a_blank_claim_is_omitted(\Closure $blank): void
+    {
+        self::assertSame([], $blank(new ClaimGrants())->toArray());
+    }
+
+    /** As VideoGrant's sources: json_encode() writes an array with a gap in it as an object. */
+    public function test_kind_details_that_were_filtered_are_still_a_list(): void
+    {
+        /** @var list<string> $details what a caller believes it has */
+        $details = array_filter(['', 'cloud_agent'], static fn (string $detail): bool => $detail !== '');
+
+        self::assertSame(
+            '{"kindDetails":["cloud_agent"]}',
+            json_encode(new ClaimGrants()->setKindDetails($details)->toArray())
+        );
+    }
+
     /**
      * PHP's json_encode([]) produces `[]`, but the server expects `attributes`
      * to be a JSON object. Go omits it entirely when empty, so we do too.

@@ -22,6 +22,7 @@ use LiveKit\Tests\Support\TestCase;
 use Nyholm\Psr7\Factory\Psr17Factory;
 use Nyholm\Psr7\Response;
 use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\Attributes\TestWith;
 use Psr\Http\Client\ClientExceptionInterface;
 
 final class TwirpClientTest extends TestCase
@@ -88,6 +89,7 @@ final class TwirpClientTest extends TestCase
         $sent = $http->lastRequest();
 
         self::assertSame('application/protobuf', $sent->getHeaderLine('Content-Type'));
+        self::assertSame('application/protobuf', $sent->getHeaderLine('Accept'));
 
         $decoded = new CreateRoomRequest();
         $decoded->mergeFromString((string) $sent->getBody());
@@ -113,6 +115,7 @@ final class TwirpClientTest extends TestCase
         $sent = $http->lastRequest();
 
         self::assertSame('application/json', $sent->getHeaderLine('Content-Type'));
+        self::assertSame('application/json', $sent->getHeaderLine('Accept'));
         self::assertJsonStringEqualsJsonString('{"name":"my-room"}', (string) $sent->getBody());
     }
 
@@ -143,10 +146,12 @@ final class TwirpClientTest extends TestCase
      * message — so a 204, or a proxy that strips the body, must behave the
      * same way in JSON mode rather than leaking a non-SDK exception.
      */
-    public function test_json_mode_treats_an_empty_2xx_body_as_a_default_message(): void
+    #[TestWith([''])]
+    #[TestWith([" \n"])]
+    public function test_json_mode_treats_an_empty_2xx_body_as_a_default_message(string $body): void
     {
         $http = new MockHttpClient();
-        $http->pushResponse(new Response(200, ['Content-Type' => 'application/json'], ''));
+        $http->pushResponse(new Response(200, ['Content-Type' => 'application/json'], $body));
 
         $room = $this->transport($http, new ClientOptions(wireFormat: WireFormat::Json))
             ->request('RoomService', 'CreateRoom', new CreateRoomRequest(), Room::class, 'jwt-token');
@@ -254,6 +259,7 @@ final class TwirpClientTest extends TestCase
             'ws becomes http' => ['ws://localhost:7880', 'http://localhost:7880/twirp/livekit.RoomService/CreateRoom'],
             'https is untouched' => ['https://x.livekit.cloud', 'https://x.livekit.cloud/twirp/livekit.RoomService/CreateRoom'],
             'trailing slash does not double up' => ['https://x.livekit.cloud/', 'https://x.livekit.cloud/twirp/livekit.RoomService/CreateRoom'],
+            'the newline of a .env file is dropped' => ["https://x.livekit.cloud\n", 'https://x.livekit.cloud/twirp/livekit.RoomService/CreateRoom'],
         ];
     }
 
@@ -427,6 +433,22 @@ final class TwirpClientTest extends TestCase
         ], $uris, 'The primary is skipped in the region list and the next one is used.');
     }
 
+    public function test_a_replay_waits_out_the_backoff(): void
+    {
+        $http = new MockHttpClient();
+        $http->pushResponse($this->twirpErrorResponse(503, 'unavailable'));
+        $http->pushResponse($this->regionsResponse('https://fallback.livekit.cloud'));
+        $http->pushResponse($this->roomResponse('my-room'));
+
+        $started = hrtime(true);
+
+        $this->transport($http, new ClientOptions(failoverBackoffMs: 20))
+            ->request('RoomService', 'CreateRoom', new CreateRoomRequest(), Room::class, 'jwt');
+
+        // Only the lower bound: a busy machine may take longer and never less.
+        self::assertGreaterThanOrEqual(20_000_000, hrtime(true) - $started);
+    }
+
     public function test_a_replay_reuses_the_request_id_so_the_server_can_deduplicate(): void
     {
         $http = new MockHttpClient();
@@ -502,6 +524,29 @@ final class TwirpClientTest extends TestCase
             $http->requestCount(),
             'A busy callee is a definitive answer. Replaying it would dial the number again.'
         );
+    }
+
+    /** Either one is enough to know that the far end answered, and that a retry would ring it again. */
+    #[TestWith(['sip_status_code', '486'])]
+    #[TestWith(['sip_status', 'Busy Here'])]
+    public function test_half_a_sip_status_is_still_an_answer_from_the_far_end(string $key, string $value): void
+    {
+        $http = new MockHttpClient();
+        $http->pushResponse(new Response(500, [], json_encode([
+            'code' => 'internal',
+            'msg' => 'sip: call failed',
+            'meta' => [$key => $value],
+        ], JSON_THROW_ON_ERROR)));
+
+        try {
+            $this->transport($http, $this->noBackoff())
+                ->request('SIP', 'CreateSIPParticipant', new CreateRoomRequest(), Room::class, 'jwt');
+            self::fail('Expected a SipCallError');
+        } catch (SipCallError $e) {
+            self::assertSame([$key => $value], $e->getMeta());
+        }
+
+        self::assertSame(1, $http->requestCount());
     }
 
     /** @return iterable<string, array{\Closure(MockHttpClient): mixed}> */
@@ -718,6 +763,124 @@ final class TwirpClientTest extends TestCase
         }
     }
 
+    /** @return iterable<string, array{string}> */
+    public static function unusableRegionLists(): iterable
+    {
+        yield 'not json' => ['<html>'];
+        yield 'nothing at all' => [''];
+        yield 'json, but no object' => ['"https://fallback.livekit.cloud"'];
+        yield 'null' => ['null'];
+        yield 'no regions' => ['{}'];
+        yield 'regions that are null' => ['{"regions":null}'];
+        yield 'regions that are a string' => ['{"regions":"https://fallback.livekit.cloud"}'];
+        yield 'regions that are not objects' => ['{"regions":[null,1,"https://fallback.livekit.cloud"]}'];
+        yield 'regions with no url in them' => ['{"regions":[{},{"url":null},{"url":""},{"url":7},{"url":["https://fallback.livekit.cloud"]}]}'];
+    }
+
+    /**
+     * Discovery runs only once a request has failed, so whatever comes back from it, the
+     * failure the caller has to hear about is the first one.
+     */
+    #[DataProvider('unusableRegionLists')]
+    public function test_a_region_list_that_makes_no_sense_surfaces_the_original_error(string $list): void
+    {
+        $http = new MockHttpClient();
+        $http->pushResponse($this->twirpErrorResponse(503, 'unavailable', 'primary is down'));
+        $http->pushResponse(new Response(200, ['Cache-Control' => 'max-age=60'], $list));
+
+        try {
+            $this->transport($http, $this->noBackoff())
+                ->request('RoomService', 'CreateRoom', new CreateRoomRequest(), Room::class, 'jwt');
+            self::fail('Expected a TwirpException');
+        } catch (TwirpException $e) {
+            self::assertSame('primary is down', $e->getMessage());
+        }
+
+        self::assertSame(2, $http->requestCount());
+    }
+
+    public function test_one_usable_region_among_malformed_ones_is_enough(): void
+    {
+        $http = new MockHttpClient();
+        $http->pushResponse($this->twirpErrorResponse(503, 'unavailable'));
+        $http->pushResponse(new Response(200, [], '{"regions":[null,{"url":7},{"url":"https://"},{"url":"https://fallback.livekit.cloud"}]}'));
+        $http->pushResponse($this->roomResponse('my-room'));
+
+        $this->transport($http, $this->noBackoff())
+            ->request('RoomService', 'CreateRoom', new CreateRoomRequest(), Room::class, 'jwt');
+
+        self::assertSame('fallback.livekit.cloud', $http->lastRequest()->getUri()->getHost());
+    }
+
+    /** What a proxy in front of a region that is down may still serve. */
+    #[TestWith([300])]
+    #[TestWith([404])]
+    #[TestWith([503])]
+    public function test_a_region_list_under_an_error_status_is_not_used(int $status): void
+    {
+        $http = new MockHttpClient();
+        $http->pushResponse($this->twirpErrorResponse(503, 'unavailable', 'primary is down'));
+        $http->pushResponse($this->regionsResponse('https://fallback.livekit.cloud')->withStatus($status));
+
+        $this->expectException(TwirpException::class);
+        $this->expectExceptionMessage('primary is down');
+
+        $this->transport($http, $this->noBackoff())
+            ->request('RoomService', 'CreateRoom', new CreateRoomRequest(), Room::class, 'jwt');
+    }
+
+    public function test_the_discovery_request_says_who_is_asking_and_asks_for_json(): void
+    {
+        $http = new MockHttpClient();
+        $http->pushResponse($this->twirpErrorResponse(503, 'unavailable'));
+        $http->pushResponse($this->regionsResponse('https://fallback.livekit.cloud'));
+        $http->pushResponse($this->roomResponse('my-room'));
+
+        $this->transport($http, $this->noBackoff())
+            ->request('RoomService', 'CreateRoom', new CreateRoomRequest(), Room::class, 'jwt');
+
+        [$call, $discovery] = $http->requests();
+
+        self::assertSame('GET', $discovery->getMethod());
+        self::assertSame('application/json', $discovery->getHeaderLine('Accept'));
+        self::assertFalse($discovery->hasHeader('Content-Type'), 'It has no body to describe.');
+
+        foreach (['Authorization', 'User-Agent', TwirpClient::REQUEST_ID_HEADER] as $header) {
+            self::assertNotSame('', $discovery->getHeaderLine($header));
+            self::assertSame($call->getHeaderLine($header), $discovery->getHeaderLine($header));
+        }
+    }
+
+    public function test_the_attempts_are_bounded_however_many_regions_there_are(): void
+    {
+        $http = new MockHttpClient();
+        $http->pushResponse($this->twirpErrorResponse(503, 'unavailable', 'the first'));
+        $http->pushResponse($this->regionsResponse(
+            'https://a.livekit.cloud',
+            'https://b.livekit.cloud',
+            'https://c.livekit.cloud',
+        ));
+        $http->pushResponse($this->twirpErrorResponse(503, 'unavailable', 'the second'));
+        $http->pushResponse($this->twirpErrorResponse(503, 'unavailable', 'the last'));
+        // c would have served it.
+        $http->pushResponse($this->roomResponse('my-room'));
+
+        try {
+            $this->transport($http, $this->noBackoff())
+                ->request('RoomService', 'CreateRoom', new CreateRoomRequest(), Room::class, 'jwt');
+            self::fail('Expected a TwirpException');
+        } catch (TwirpException $e) {
+            self::assertSame('the last', $e->getMessage());
+        }
+
+        self::assertSame(3, Failover::MAX_ATTEMPTS);
+        self::assertSame(
+            ['example.livekit.cloud', 'example.livekit.cloud', 'a.livekit.cloud', 'b.livekit.cloud'],
+            array_map(static fn ($r): string => $r->getUri()->getHost(), $http->requests()),
+            'The call, one discovery, and then a region nobody has tried yet each time.'
+        );
+    }
+
     public function test_the_region_list_is_discovered_once_and_then_cached(): void
     {
         $cache = new RegionCache();
@@ -779,6 +942,24 @@ final class TwirpClientTest extends TestCase
             'https://example.livekit.cloud/settings/regions',
             'https://allowed.livekit.cloud/twirp/livekit.RoomService/CreateRoom',
         ], array_map(static fn ($r): string => (string) $r->getUri(), $http->requests()));
+    }
+
+    /** The allowed list is the only one that helps, and the region that just failed is on it. */
+    public function test_failover_after_a_redirect_goes_down_the_allowed_list(): void
+    {
+        $http = new MockHttpClient();
+        $http->pushResponse($this->regionPinResponse());
+        $http->pushResponse($this->regionsResponse('https://a.livekit.cloud', 'https://b.livekit.cloud'));
+        $http->pushResponse($this->twirpErrorResponse(503, 'unavailable'));
+        $http->pushResponse($this->roomResponse('my-room'));
+
+        $this->transport($http, $this->noBackoff())
+            ->request('RoomService', 'CreateRoom', new CreateRoomRequest(), Room::class, 'jwt');
+
+        self::assertSame(
+            ['example.livekit.cloud', 'example.livekit.cloud', 'a.livekit.cloud', 'b.livekit.cloud'],
+            array_map(static fn ($r): string => $r->getUri()->getHost(), $http->requests())
+        );
     }
 
     public function test_a_region_pin_redirects_even_with_failover_disabled(): void
@@ -873,14 +1054,41 @@ final class TwirpClientTest extends TestCase
         );
     }
 
+    public function test_a_stale_list_is_dropped_even_when_nothing_replaces_it(): void
+    {
+        $cache = new RegionCache();
+        $key = Failover::hostKey('https://example.livekit.cloud');
+        $cache->put($key, ['https://stale.livekit.cloud'], 60);
+
+        $http = new MockHttpClient();
+        $http->pushResponse($this->regionPinResponse());
+        // No Cache-Control, so this list answers the pin and is not kept. Only dropping
+        // the old one gets rid of it.
+        $http->pushResponse(new Response(200, [], '{"regions":[{"url":"https://pinned.livekit.cloud"}]}'));
+        $http->pushResponse($this->roomResponse('my-room'));
+
+        $this->transport($http, $this->noBackoff(), 'https://example.livekit.cloud', $cache)
+            ->request('RoomService', 'CreateRoom', new CreateRoomRequest(), Room::class, 'jwt');
+
+        self::assertNull($cache->get($key));
+    }
+
     public function test_redirects_are_bounded(): void
     {
         $http = new MockHttpClient();
-        $http->pushResponse($this->regionPinResponse());
-        $http->pushResponse($this->regionsResponse('https://a.livekit.cloud', 'https://b.livekit.cloud'));
-        $http->pushResponse($this->regionPinResponse());
-        $http->pushResponse($this->regionsResponse('https://a.livekit.cloud', 'https://b.livekit.cloud'));
-        $http->pushResponse($this->regionPinResponse());
+
+        // One more region than there are redirects, and it would serve the call. So what
+        // ends this is the bound, not running out of regions to try.
+        for ($i = 0; $i <= Failover::MAX_PIN_REDIRECTS; ++$i) {
+            $http->pushResponse($this->regionPinResponse());
+            $http->pushResponse($this->regionsResponse(
+                'https://a.livekit.cloud',
+                'https://b.livekit.cloud',
+                'https://c.livekit.cloud',
+            ));
+        }
+
+        $http->pushResponse($this->roomResponse('served at last'));
 
         try {
             $this->transport($http, $this->noBackoff())
@@ -1043,10 +1251,12 @@ final class TwirpClientTest extends TestCase
         self::assertContains($uri->getScheme(), ['http', 'https'], 'ws(s) must be rewritten to http(s).');
     }
 
-    public function test_a_redirect_is_reported_as_an_intermediary_with_its_location(): void
+    #[TestWith([300])]
+    #[TestWith([302])]
+    public function test_a_redirect_is_reported_as_an_intermediary_with_its_location(int $status): void
     {
         $http = new MockHttpClient();
-        $http->pushResponse(new Response(302, ['Location' => 'https://elsewhere.example.com/twirp'], ''));
+        $http->pushResponse(new Response($status, ['Location' => 'https://elsewhere.example.com/twirp'], ''));
 
         try {
             $this->transport($http, $this->noBackoff())
@@ -1105,6 +1315,7 @@ final class TwirpClientTest extends TestCase
         yield 'html from a gateway' => ['text/html', true];
         yield 'the one requested' => ['application/protobuf', false];
         yield 'the one requested, with a charset' => ['application/protobuf; charset=binary', false];
+        yield 'the one requested, in capitals' => ['Application/Protobuf', false];
         yield 'none at all' => ['', false];
     }
 

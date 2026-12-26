@@ -17,6 +17,7 @@ use LiveKit\Tests\Support\MockHttpClient;
 use LiveKit\Tests\Support\TestCase;
 use Nyholm\Psr7\Factory\Psr17Factory;
 use Nyholm\Psr7\Response;
+use PHPUnit\Framework\Attributes\DataProvider;
 use Psr\Http\Client\ClientExceptionInterface;
 
 /**
@@ -201,6 +202,37 @@ final class ServiceBaseTest extends TestCase
             $this->expectException(ConfigurationException::class);
 
             new ServiceBaseProbe('https://example.livekit.cloud', null, self::API_SECRET);
+        });
+    }
+
+    /** @return iterable<string, array{string|null, string|null, string|null}> */
+    public static function halvesBesideAWholeEnvironment(): iterable
+    {
+        yield 'a key beside a key and secret' => ['explicit-key', null, null];
+        yield 'a secret beside a key and secret' => [null, self::API_SECRET, null];
+        yield 'a key beside a token' => ['explicit-key', null, 'ambient-token'];
+        yield 'a secret beside a token' => [null, self::API_SECRET, 'ambient-token'];
+    }
+
+    /**
+     * The case production is in: the environment holds a whole credential, and half of
+     * another one is passed in. Falling back would work, and would authenticate as
+     * whoever the environment belongs to rather than as whoever the caller named.
+     */
+    #[DataProvider('halvesBesideAWholeEnvironment')]
+    public function test_half_a_credential_is_refused_even_when_the_environment_holds_a_whole_one(
+        ?string $apiKey,
+        ?string $apiSecret,
+        ?string $ambientToken,
+    ): void {
+        $this->withEnv([
+            'LIVEKIT_API_KEY' => 'env-key',
+            'LIVEKIT_API_SECRET' => self::ENV_SECRET,
+            'LIVEKIT_TOKEN' => $ambientToken,
+        ], function () use ($apiKey, $apiSecret): void {
+            $this->expectExceptionObject(ConfigurationException::missingCredentials());
+
+            new ServiceBaseProbe('https://example.livekit.cloud', $apiKey, $apiSecret);
         });
     }
 

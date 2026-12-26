@@ -103,6 +103,13 @@ final class FailoverTest extends TestCase
         self::assertNotSame(Failover::hostKey('http://127.0.0.1:9999'), Failover::hostKey('http://127.0.0.1:10000'));
     }
 
+    /** Keyed by itself, so that a malformed entry in a region list matches nothing else. */
+    public function test_a_url_without_a_host_is_its_own_key(): void
+    {
+        self::assertSame('not a url', Failover::hostKey(' Not A URL '));
+        self::assertSame('http://:80', Failover::hostKey('http://:80'));
+    }
+
     public function test_a_default_port_does_not_make_a_host_look_like_a_different_one(): void
     {
         // A region list may spell the primary with its default port while the client
@@ -117,7 +124,10 @@ final class FailoverTest extends TestCase
             Failover::hostKey('http://x.livekit.cloud:80')
         );
 
+        self::assertSame('x.livekit.cloud', Failover::hostKey('HTTPS://X.LiveKit.Cloud:443'));
+
         // A non-default port is still meaningful, and http/https do not share one.
+        self::assertSame('x.livekit.cloud:443', Failover::hostKey('http://x.livekit.cloud:443'));
         self::assertNotSame(
             Failover::hostKey('https://x.livekit.cloud'),
             Failover::hostKey('https://x.livekit.cloud:8443')

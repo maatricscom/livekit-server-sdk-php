@@ -6,6 +6,7 @@ namespace LiveKit\Tests;
 
 use Firebase\JWT\JWT;
 use LiveKit\AccessToken;
+use LiveKit\Exceptions\ConfigurationException;
 use LiveKit\Exceptions\LiveKitException;
 use LiveKit\Exceptions\TokenVerificationException;
 use LiveKit\Grants\VideoGrant;
@@ -72,6 +73,53 @@ final class TokenVerifierTest extends TestCase
         $claims = new TokenVerifier(self::API_KEY, self::API_SECRET)->verify($jwt, clockToleranceSeconds: 60);
 
         self::assertSame(self::API_KEY, $claims['iss']);
+    }
+
+    /** The server allows a minute, so that is what somebody who says nothing gets. */
+    public function test_a_minute_of_clock_skew_is_allowed_by_default(): void
+    {
+        $verifier = new TokenVerifier(self::API_KEY, self::API_SECRET);
+        $startingIn = static fn (int $seconds): string => JWT::encode(
+            ['iss' => self::API_KEY, 'nbf' => time() + $seconds, 'exp' => time() + 3600],
+            self::API_SECRET,
+            'HS256'
+        );
+
+        self::assertSame(self::API_KEY, $verifier->verify($startingIn(50))['iss']);
+
+        $tooEarly = [
+            'more than a minute' => static fn (): array => $verifier->verify($startingIn(90)),
+            'none allowed' => static fn (): array => $verifier->verify($startingIn(50), 0),
+        ];
+
+        foreach ($tooEarly as $case => $verify) {
+            try {
+                $verify();
+                self::fail('Accepted a token from the future: ' . $case);
+            } catch (TokenVerificationException $e) {
+                self::assertInstanceOf(\Firebase\JWT\BeforeValidException::class, $e->getPrevious());
+            }
+        }
+    }
+
+    /**
+     * firebase/php-jwt keeps its leeway in a static property, shared with whatever else in
+     * the application checks tokens. Left behind, ours would loosen those checks too.
+     */
+    public function test_the_tolerance_does_not_outlive_the_call(): void
+    {
+        $verifier = new TokenVerifier(self::API_KEY, self::API_SECRET);
+        $before = JWT::$leeway;
+
+        $verifier->verify(new AccessToken(self::API_KEY, self::API_SECRET)->toJwt(), 300);
+        self::assertSame($before, JWT::$leeway);
+
+        try {
+            $verifier->verify('not.a.jwt', 300);
+        } catch (TokenVerificationException) {
+        }
+
+        self::assertSame($before, JWT::$leeway, 'Nor may it when the token is refused.');
     }
 
     /**
@@ -169,6 +217,45 @@ final class TokenVerifierTest extends TestCase
         });
 
         self::assertSame(self::API_KEY, new TokenVerifier(self::API_KEY, self::API_SECRET)->getApiKey());
+    }
+
+    /** @return iterable<string, array{string|null, string|null}> */
+    public static function missingCredentials(): iterable
+    {
+        yield 'neither' => [null, null];
+        yield 'a key without its secret' => [self::API_KEY, null];
+        yield 'a secret without its key' => [null, self::API_SECRET];
+        yield 'a key with a blank secret' => [self::API_KEY, ''];
+        yield 'a blank key with its secret' => ['', self::API_SECRET];
+    }
+
+    /**
+     * A verifier with nothing to verify against has to say so when it is built, not at
+     * the first token somebody sends it.
+     */
+    #[DataProvider('missingCredentials')]
+    public function test_refuses_to_be_built_without_both_halves_of_a_credential(?string $apiKey, ?string $apiSecret): void
+    {
+        // Blank in the environment counts as unset there too.
+        $this->withEnv(['LIVEKIT_API_KEY' => '', 'LIVEKIT_API_SECRET' => ''], function () use ($apiKey, $apiSecret): void {
+            $this->expectExceptionObject(ConfigurationException::missingCredentials());
+
+            new TokenVerifier($apiKey, $apiSecret);
+        });
+    }
+
+    /** The message repeats the issuer it found, and messages end up in logs. */
+    public function test_a_long_issuer_is_not_repeated_in_full(): void
+    {
+        $jwt = JWT::encode(['iss' => str_repeat('A', 5_000), 'exp' => time() + 3600], self::API_SECRET, 'HS256');
+
+        try {
+            new TokenVerifier(self::API_KEY, self::API_SECRET)->verify($jwt);
+            self::fail('Expected the mismatched issuer to be rejected');
+        } catch (TokenVerificationException $e) {
+            self::assertStringContainsString(str_repeat('A', 128) . '..."', $e->getMessage());
+            self::assertLessThan(300, strlen($e->getMessage()));
+        }
     }
 
     /** @return iterable<string, array{string}> */
