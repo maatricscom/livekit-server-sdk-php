@@ -75,6 +75,7 @@ use LiveKit\Proto\RoomEgress;
 use LiveKit\Proto\SegmentedFileOutput;
 use LiveKit\Proto\SendDataRequest;
 use LiveKit\Proto\SessionDescription;
+use LiveKit\Proto\SIPDialtone;
 use LiveKit\Proto\SIPDispatchRule;
 use LiveKit\Proto\SIPDispatchRuleDirect;
 use LiveKit\Proto\SIPHeaderOptions;
@@ -591,6 +592,7 @@ final class OptionMappingTest extends TwirpTestCase
                     'waitUntilAnswered' => [true, ['waitUntilAnswered' => true, 'ringingTimeout' => '30s']],
                     'mediaEncryption' => [SIPMediaEncryption::SIP_MEDIA_ENCRYPT_ALLOW, ['mediaEncryption' => 'SIP_MEDIA_ENCRYPT_ALLOW']],
                     'media' => [$media, ['media' => $mediaOnWire]],
+                    'dialtone' => [SIPDialtone::SIP_DIALTONE_US, ['dialtone' => 'SIP_DIALTONE_US']],
                 ],
             ],
             [
@@ -603,6 +605,7 @@ final class OptionMappingTest extends TwirpTestCase
                     'playDialtone' => [true, ['playDialtone' => true]],
                     'headers' => [['X-A' => '1'], ['headers' => ['X-A' => '1']]],
                     'ringingTimeout' => [45, ['ringingTimeout' => '45s']],
+                    'dialtone' => [SIPDialtone::SIP_DIALTONE_JP, ['dialtone' => 'SIP_DIALTONE_JP']],
                 ],
             ],
 

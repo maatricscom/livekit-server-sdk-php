@@ -11,9 +11,9 @@ The code is the easy half. The grant is the half that is wrong silently.
 
 `ServiceBase::authHeader(VideoGrant, ?SIPGrant)` is called once per method, because
 LiveKit's permission table is per RPC and parts of it do not follow from the method
-name. `deleteRoom` needs `roomCreate`, not `roomAdmin`. The two SIP call methods need
-`sip.call`, not `sip.admin`. `roomAdmin` is room-scoped server-side, so the room name
-goes into the grant and not only into the request body.
+name. `deleteRoom` needs `roomCreate`, not `roomAdmin`. The SIP methods that act on a
+call need `sip.call`, not `sip.admin`. `roomAdmin` is room-scoped server-side, so the
+room name goes into the grant and not only into the request body.
 
 The mapping lives in §6 of the design spec, `docs/design.md`. Read it
 there rather than inferring from a neighbouring method.

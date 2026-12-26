@@ -34,6 +34,12 @@ final class ClaimGrants
 
     private ?ObservabilityGrant $observability = null;
 
+    private ?AgentEndpointGrant $agentEndpoint = null;
+
+    private ?AgentThreadGrant $agentThread = null;
+
+    private ?AgentDatabaseGrant $agentDatabase = null;
+
     private ?string $roomPreset = null;
 
     private ?RoomConfiguration $roomConfig = null;
@@ -121,6 +127,27 @@ final class ClaimGrants
         return $this;
     }
 
+    public function setAgentEndpoint(?AgentEndpointGrant $agentEndpoint): self
+    {
+        $this->agentEndpoint = $agentEndpoint;
+
+        return $this;
+    }
+
+    public function setAgentThread(?AgentThreadGrant $agentThread): self
+    {
+        $this->agentThread = $agentThread;
+
+        return $this;
+    }
+
+    public function setAgentDatabase(?AgentDatabaseGrant $agentDatabase): self
+    {
+        $this->agentDatabase = $agentDatabase;
+
+        return $this;
+    }
+
     public function setRoomPreset(?string $roomPreset): self
     {
         $this->roomPreset = $roomPreset;
@@ -193,6 +220,9 @@ final class ClaimGrants
             'agent' => $this->agent,
             'inference' => $this->inference,
             'observability' => $this->observability,
+            'agentEndpoint' => $this->agentEndpoint,
+            'agentThread' => $this->agentThread,
+            'agentDatabase' => $this->agentDatabase,
         ] as $key => $grant) {
             if ($grant === null) {
                 continue;

@@ -13,8 +13,7 @@ and webhooks.
 - **`RoomServiceClient`** — create, list and manage rooms and participants (all 14 `livekit.RoomService` RPCs)
 - **`EgressClient`** — start, update and stop recordings and streams (all 10 `livekit.Egress` RPCs)
 - **`IngressClient`** — bring an RTMP, WHIP or pulled-URL feed into a room (all 4 `livekit.Ingress` RPCs)
-- **`SipClient`** — SIP trunks, dispatch rules and call control (16 of the 19 `livekit.SIP` RPCs; the three
-  for sensitive input, LiveKit Cloud only, have no method yet)
+- **`SipClient`** — SIP trunks, dispatch rules and call control (all 19 `livekit.SIP` RPCs)
 - **`AgentDispatchClient`** — dispatch and manage agent jobs (all 3 `livekit.AgentDispatchService` RPCs)
 - **`ConnectorClient`** — bridge WhatsApp and Twilio calls into rooms (LiveKit Cloud only; 5 of the 8
   `livekit.Connector` RPCs, the other three being ones LiveKit does not support yet)
@@ -204,6 +203,23 @@ echo $token->toJwt();
 > subscribe-only token that leaves `canPublish` as `null` instead of `false` still lets that participant
 > publish, because the server never saw a denial. If you mean to deny a permission, pass `false`
 > explicitly — do not rely on omission.
+
+A `VideoGrant` is about rooms and what happens in them. Everything else a token can permit has a grant and a
+method of its own:
+
+| Grant | Added with | Permits |
+|---|---|---|
+| `SIPGrant` | `addSipGrant()` | managing trunks and dispatch rules; dialling, transferring, sensitive input |
+| `AgentGrant` | `addAgentGrant()` | managing Cloud agents, their simulations and the dispatch queue |
+| `AgentEndpointGrant` | `addAgentEndpointGrant()` | calling the HTTP endpoints of an agent that are not public |
+| `AgentThreadGrant` | `addAgentThreadGrant()` | working with agent threads |
+| `AgentDatabaseGrant` | `addAgentDatabaseGrant()` | working with standalone agent databases |
+| `InferenceGrant` | `addInferenceGrant()` | LiveKit's LLM, STT and TTS inference |
+| `ObservabilityGrant` | `addObservabilityGrant()` | publishing observability data, or a client SDK's telemetry alone |
+
+Mind the difference between two of these. `AgentEndpointGrant` without an `agentName` is for **every** agent in
+the project, and so is one whose `agentName` turned out blank. `AgentThreadGrant` starts from nothing: the
+threads to read or write have to be named in `threadIds`, unless `all` is set.
 
 ## Webhooks
 
@@ -520,7 +536,7 @@ named arguments are worth using here.
 
 ## SIP
 
-`SipClient` is the largest of the six — 16 RPCs plus three convenience wrappers — but it is three ideas:
+`SipClient` is the largest of the six — 19 RPCs plus three convenience wrappers — but it is three ideas:
 **trunks** say how LiveKit reaches your telephony provider, **dispatch rules** say where an incoming call
 lands, and `createSipParticipant()` places an outgoing one.
 
@@ -582,12 +598,17 @@ $livekit->sip->createSipDispatchRule($rule, new CreateSipDispatchRuleOptions(
 
 ```php
 use LiveKit\Options\CreateSipParticipantOptions;
+use LiveKit\Proto\SIPDialtone;
 
 $participant = $livekit->sip->createSipParticipant(
     $outbound->getSipTrunkId(),
     '+15559876543',
     'support-call',
-    new CreateSipParticipantOptions(participantIdentity: 'caller', waitUntilAnswered: true),
+    new CreateSipParticipantOptions(
+        participantIdentity: 'caller',
+        waitUntilAnswered: true,
+        dialtone: SIPDialtone::SIP_DIALTONE_AUTO,
+    ),
 );
 
 $livekit->sip->transferSipParticipant('support-call', 'caller', 'tel:+15551112222');
@@ -598,10 +619,43 @@ far end arrives as `SipCallError`, a `TwirpException` subclass carrying the SIP 
 see [Error handling](#error-handling). The WhatsApp connector below rings a real device too, but reports
 failures as ordinary Twirp errors rather than as `SipCallError`.
 
+`dialtone` plays a ringback to the room while the phone rings: the tone of one country, or with
+`SIP_DIALTONE_AUTO` that of the number being called. A transfer takes the option too, and plays it to the
+participant being transferred. The older `playDialtone` still works and means the ETSI tone. When both are set
+`dialtone` wins, `SIP_DIALTONE_DISABLED` included. A LiveKit too old to know `dialtone` goes by `playDialtone`.
+
 > [!NOTE]
 > `waitUntilAnswered` holds the request open while the phone rings, so the SDK raises this call's request
 > timeout to the ring window plus a margin. Your HTTP client needs a socket timeout longer than that. See
 > [Timeouts](#timeouts).
+
+### Sensitive input
+
+When a caller has to key in a card number or a PIN, open a sensitive input around it. Until it is stopped the
+caller's voice is silenced, and the digits reach only the participants whose token allows it. LiveKit Cloud only.
+
+```php
+use LiveKit\AccessToken;
+use LiveKit\Grants\VideoGrant;
+use LiveKit\Options\AccessTokenOptions;
+
+// The one participant that gets the digits.
+$token = new AccessToken('API_KEY', 'API_SECRET', new AccessTokenOptions(identity: 'payments'));
+$token->addGrant(new VideoGrant(roomJoin: true, room: 'support-call', canReceiveSensitiveData: ['call_input']));
+
+// An inbound call has its id in the participant's sip.callID attribute.
+$callId = $participant->getSipCallId();
+
+$input = $livekit->sip->startSipSensitiveInput($callId);
+// ... the caller keys in the number ...
+$livekit->sip->stopSipSensitiveInput($callId, $input->getSensitiveInputId());
+```
+
+Every start opens an input of its own, and the caller is heard again only once **all** of them are stopped. So
+failover never repeats a start. After a timeout one may be open whose id you never got: find it with
+`listSipSensitiveInputs()`, and stop it before you start again. When LiveKit refuses a start,
+`$e->getMeta()['sensitive_input_reason']` says why, as the name of a `LiveKit\Proto\SensitiveInputErrorReason`
+constant: `SIE_CALL_NOT_ANSWERED`, for example.
 
 ## WhatsApp and Twilio calls
 
@@ -705,8 +759,8 @@ What counts as retryable is deliberately narrow:
 
 | Outcome | Retried? | Why |
 | --- | --- | --- |
-| Transport error (connection refused, reset, timeout) | yes, except for four calls — see below | the region may be unreachable |
-| HTTP 5xx | yes, except for three of those — see below | the region may be unhealthy |
+| Transport error (connection refused, reset, timeout) | yes, except for five calls — see below | the region may be unreachable |
+| HTTP 5xx | yes, except for four of those — see below | the region may be unhealthy |
 | HTTP 4xx | no | the request is what is wrong; another region answers the same |
 | HTTP 451 | **redirected** | a region pin, not a failure — see below |
 | `SipCallError` | **no** | see below |
@@ -717,13 +771,13 @@ answer. Another region cannot produce a better answer; it would just dial the nu
 real phone again, and bill for it. This SDK therefore treats a `SipCallError` as final. (The Node SDK does
 retry it; this is a deliberate difference.)
 
-Four calls are held back further, because sending one again can do something twice. After a timeout, or a 5xx
-from a gateway in between, nothing says whether the phone is ringing or the method ran, so none of them is
-retried. A 5xx that LiveKit itself reports is a different matter for `createSipParticipant()`: LiveKit
-answers with one only before it has dialled, so that call does go to the next region. For
-`transferSipParticipant()`, `dialWhatsAppCall()` and `performRpc()` it settles nothing — a method that ran
-and threw comes back as a 500, for one — and they are sent once. After a timeout, look for the participant in
-the room before you dial again.
+Five calls are held back further, because sending one again can do something twice. After a timeout, or a 5xx
+from a gateway in between, nothing says whether the phone is ringing, the method ran or the caller was
+silenced, so none of them is retried. A 5xx that LiveKit itself reports is a different matter for
+`createSipParticipant()`: LiveKit answers with one only before it has dialled, so that call does go to the next
+region. For `transferSipParticipant()`, `dialWhatsAppCall()`, `performRpc()` and `startSipSensitiveInput()` it
+settles nothing — a method that ran and threw comes back as a 500, for one — and they are sent once. After a
+timeout, look for the participant in the room before you dial again.
 
 Two limits are worth knowing about:
 

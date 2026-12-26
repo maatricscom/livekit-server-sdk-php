@@ -4,7 +4,10 @@ declare(strict_types=1);
 
 namespace LiveKit\Tests\MockServer;
 
+use LiveKit\AccessToken;
 use LiveKit\Enums\WireFormat;
+use LiveKit\Exceptions\TwirpErrorCode;
+use LiveKit\Exceptions\TwirpException;
 use LiveKit\LiveKitAPI;
 use LiveKit\Options\AcceptWhatsAppCallOptions;
 use LiveKit\Options\ClientOptions;
@@ -46,12 +49,13 @@ use PHPUnit\Framework\Attributes\DataProvider;
  * It proves **authorization**: the mock enforces the same per-RPC permission
  * table as the real server, so a method whose VideoGrant is too narrow fails
  * here with permission_denied. That is the bug which is otherwise invisible
- * until a user hits it in production, and it is covered for all 52 RPCs the six
- * clients call, reached through 56 entries here -- the extra four being the three
- * SIP *Fields() wrappers and getDispatch(), which share an RPC with the method
- * beside them but mint their own grant and build their own request.
+ * until a user hits it in production, and it is covered for all 55 RPCs the six
+ * clients call, reached through 63 entries here -- the extra eight being the three
+ * SIP *Fields() wrappers, getDispatch() and the four that walk a paginated list,
+ * which share an RPC with the method beside them but build their own request.
  * Verified by mutation: weakening deleteRoom's grant from roomCreate to roomList
- * fails this test.
+ * fails this test. That holds only for an RPC the mock knows: to any other it answers
+ * an empty 200 and checks no grant, which is why every call is also made without one.
  *
  * It also proves the **response** decodes -- the bytes are LiveKit's, produced by
  * their encoder, and our generated classes have to read them in both formats.
@@ -149,6 +153,9 @@ final class RpcSweepTest extends MockServerTestCase
             'tel:+15557654321',
             new TransferSipParticipantOptions(playDialtone: true)
         )];
+        yield 'sip.startSipSensitiveInput' => [static fn (LiveKitAPI $a): mixed => $a->sip->startSipSensitiveInput('SCL_abc')];
+        yield 'sip.stopSipSensitiveInput' => [static fn (LiveKitAPI $a): mixed => $a->sip->stopSipSensitiveInput('SCL_abc', 'SI_abc')];
+        yield 'sip.listSipSensitiveInputs' => [static fn (LiveKitAPI $a): mixed => $a->sip->listSipSensitiveInputs('SCL_abc')];
 
         // -- Connector -----------------------------------------------------
         yield 'connector.dialWhatsAppCall' => [static fn (LiveKitAPI $a): mixed => $a->connector->dialWhatsAppCall(
@@ -205,6 +212,28 @@ final class RpcSweepTest extends MockServerTestCase
     public function test_rpc_is_accepted_over_json(callable $call, bool $mayBeNull = false): void
     {
         $this->assertAccepted($call, WireFormat::Json, $mayBeNull);
+    }
+
+    /**
+     * Without this a misspelt RPC, or a mock older than the RPC, would pass the two tests
+     * above and prove nothing.
+     *
+     * @param callable(LiveKitAPI): mixed $call
+     */
+    #[DataProvider('rpcs')]
+    public function test_rpc_is_refused_without_a_grant(callable $call, bool $mayBeNull = false): void
+    {
+        $token = new AccessToken(self::API_KEY, self::apiSecret())->toJwt();
+
+        try {
+            $call($this->api(['delayMs' => 0], new ClientOptions(token: $token)));
+        } catch (TwirpException $e) {
+            self::assertSame(TwirpErrorCode::PERMISSION_DENIED, $e->getTwirpCode(), $e->getMessage());
+
+            return;
+        }
+
+        self::fail('The mock let this through without a grant, so it does not know the RPC: the name is wrong or the mock is too old.');
     }
 
     /** @param callable(LiveKitAPI): mixed $call */

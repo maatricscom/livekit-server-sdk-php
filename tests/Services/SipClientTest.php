@@ -28,17 +28,22 @@ use LiveKit\Proto\GetSIPInboundTrunkRequest;
 use LiveKit\Proto\GetSIPInboundTrunkResponse;
 use LiveKit\Proto\GetSIPOutboundTrunkRequest;
 use LiveKit\Proto\GetSIPOutboundTrunkResponse;
+use LiveKit\Proto\ListSensitiveInputsResponse;
 use LiveKit\Proto\ListSIPDispatchRuleRequest;
 use LiveKit\Proto\ListSIPDispatchRuleResponse;
 use LiveKit\Proto\ListSIPInboundTrunkRequest;
 use LiveKit\Proto\ListSIPInboundTrunkResponse;
 use LiveKit\Proto\ListSIPOutboundTrunkRequest;
 use LiveKit\Proto\ListSIPOutboundTrunkResponse;
+use LiveKit\Proto\ListSIPSensitiveInputsRequest;
 use LiveKit\Proto\ListSIPTrunkRequest;
 use LiveKit\Proto\ListSIPTrunkResponse;
 use LiveKit\Proto\ListUpdate;
 use LiveKit\Proto\Pagination;
 use LiveKit\Proto\RoomConfiguration;
+use LiveKit\Proto\SensitiveInputErrorReason;
+use LiveKit\Proto\SensitiveInputInfo;
+use LiveKit\Proto\SIPDialtone;
 use LiveKit\Proto\SIPDispatchRule;
 use LiveKit\Proto\SIPDispatchRuleDirect;
 use LiveKit\Proto\SIPDispatchRuleIndividual;
@@ -51,6 +56,9 @@ use LiveKit\Proto\SIPParticipantInfo;
 use LiveKit\Proto\SIPTransferStatus;
 use LiveKit\Proto\SIPTransport;
 use LiveKit\Proto\SIPTrunkInfo;
+use LiveKit\Proto\StartSIPSensitiveInputRequest;
+use LiveKit\Proto\StopSensitiveInputResponse;
+use LiveKit\Proto\StopSIPSensitiveInputRequest;
 use LiveKit\Proto\TransferSIPParticipantRequest;
 use LiveKit\Proto\TransferSIPParticipantResponse;
 use LiveKit\Proto\UpdateSIPDispatchRuleRequest;
@@ -1046,6 +1054,53 @@ final class SipClientTest extends TwirpTestCase
         self::assertSame(2, $this->http->requestCount());
     }
 
+    /** @return iterable<string, array{?int, ?bool, int, bool}> */
+    public static function dialtones(): iterable
+    {
+        $none = SIPDialtone::SIP_DIALTONE_DISABLED;
+        $etsi = SIPDialtone::SIP_DIALTONE_ETSI;
+        $us = SIPDialtone::SIP_DIALTONE_US;
+
+        // $dialtone, $playDialtone => what LiveKit plays, and whether one too old to know
+        // the first plays its only tone.
+        yield 'neither' => [null, null, $none, false];
+        yield 'a tone' => [$us, null, $us, false];
+        yield 'a tone, and one for an older LiveKit' => [$us, true, $us, true];
+        yield 'a tone, against the older option' => [$us, false, $us, false];
+        yield 'no tone, against the older option' => [$none, true, $none, false];
+        yield 'the older option alone' => [null, true, $etsi, true];
+        yield 'the older option off' => [null, false, $none, false];
+    }
+
+    #[DataProvider('dialtones')]
+    public function testDialtoneWinsOverPlayDialtone(?int $dialtone, ?bool $playDialtone, int $played, bool $playedByAnOlderLiveKit): void
+    {
+        $this->http->pushResponse($this->protoResponse(new SIPParticipantInfo()));
+        $this->client->createSipParticipant('ST_outbound', '+15105550123', 'my-room', new CreateSipParticipantOptions(
+            playDialtone: $playDialtone,
+            dialtone: $dialtone,
+        ));
+        $create = $this->decodeRequest(CreateSIPParticipantRequest::class);
+
+        $this->http->pushResponse($this->protoResponse(new TransferSIPParticipantResponse()));
+        $this->client->transferSipParticipant('my-room', 'caller-7', 'tel:+15105550199', new TransferSipParticipantOptions(
+            playDialtone: $playDialtone,
+            dialtone: $dialtone,
+        ));
+        $transfer = $this->decodeRequest(TransferSIPParticipantRequest::class);
+
+        foreach ([$create, $transfer] as $sent) {
+            // How LiveKit reads the pair: UpgradeSIPDialtone() in livekit/protocol. A 0 is
+            // both "no tone" and "not set", and play_dialtone decides which.
+            $read = $sent->getDialtone() === SIPDialtone::SIP_DIALTONE_DISABLED && $sent->getPlayDialtone()
+                ? SIPDialtone::SIP_DIALTONE_ETSI
+                : $sent->getDialtone();
+
+            self::assertSame($played, $read, $sent::class);
+            self::assertSame($playedByAnOlderLiveKit, $sent->getPlayDialtone(), $sent::class);
+        }
+    }
+
     public function testCreateSipParticipantPinsTheRingingWindowWhenWaitingForAnAnswer(): void
     {
         $this->http->pushResponse($this->protoResponse(new SIPParticipantInfo()));
@@ -1274,28 +1329,124 @@ final class SipClientTest extends TwirpTestCase
         );
     }
 
+    public function testStartSipSensitiveInput(): void
+    {
+        $this->http->pushResponse($this->protoResponse(new SensitiveInputInfo()->setSensitiveInputId('SI_1')));
+
+        $input = $this->client->startSipSensitiveInput('SCL_1');
+
+        self::assertSame('SI_1', $input->getSensitiveInputId());
+
+        $request = $this->http->lastRequest();
+        $this->assertTwirpRequest($request, 'SIP', 'StartSIPSensitiveInput');
+        // sip.call, as livekit_sip.proto says of all three, and no sip.admin beside it.
+        $this->assertSipGrant(['call' => true], $request);
+        $this->assertVideoGrant([], $request);
+        self::assertSame('SCL_1', $this->decodeRequest(StartSIPSensitiveInputRequest::class)->getSipCallId());
+    }
+
+    public function testStopSipSensitiveInput(): void
+    {
+        $this->http->pushResponse($this->protoResponse(new StopSensitiveInputResponse()));
+
+        $this->client->stopSipSensitiveInput('SCL_1', 'SI_1');
+
+        $request = $this->http->lastRequest();
+        $this->assertTwirpRequest($request, 'SIP', 'StopSIPSensitiveInput');
+        $this->assertSipGrant(['call' => true], $request);
+        $this->assertVideoGrant([], $request);
+
+        $sent = $this->decodeRequest(StopSIPSensitiveInputRequest::class);
+        self::assertSame('SCL_1', $sent->getSipCallId());
+        self::assertSame('SI_1', $sent->getSensitiveInputId());
+    }
+
+    public function testListSipSensitiveInputsUnwrapsToAnArray(): void
+    {
+        $this->http->pushResponse($this->protoResponse(new ListSensitiveInputsResponse()->setSensitiveInputs([
+            new SensitiveInputInfo()->setSensitiveInputId('SI_1'),
+            new SensitiveInputInfo()->setSensitiveInputId('SI_2'),
+        ])));
+
+        $inputs = $this->client->listSipSensitiveInputs('SCL_1');
+
+        self::assertSame(['SI_1', 'SI_2'], array_map(
+            static fn (SensitiveInputInfo $input): string => $input->getSensitiveInputId(),
+            $inputs
+        ));
+
+        $request = $this->http->lastRequest();
+        $this->assertTwirpRequest($request, 'SIP', 'ListSIPSensitiveInputs');
+        $this->assertSipGrant(['call' => true], $request);
+        $this->assertVideoGrant([], $request);
+        self::assertSame('SCL_1', $this->decodeRequest(ListSIPSensitiveInputsRequest::class)->getSipCallId());
+    }
+
+    /** The key and the spelling are SensitiveInputError.TwirpErrorMeta()'s in livekit/protocol. */
+    public function testARefusedSensitiveInputSaysWhyInTheMetadata(): void
+    {
+        $this->http->pushResponse($this->errorResponse(
+            412,
+            'failed_precondition',
+            'sensitive input failed: SIE_CALL_NOT_ANSWERED',
+            ['sensitive_input_reason' => 'SIE_CALL_NOT_ANSWERED'],
+        ));
+
+        try {
+            $this->client->startSipSensitiveInput('SCL_1');
+            self::fail('expected TwirpException');
+        } catch (TwirpException $e) {
+            self::assertNotInstanceOf(SipCallError::class, $e);
+            self::assertSame(
+                SensitiveInputErrorReason::SIE_CALL_NOT_ANSWERED,
+                SensitiveInputErrorReason::value($e->getMeta()['sensitive_input_reason'] ?? 'missing')
+            );
+        }
+    }
+
+    /** @return iterable<string, array{\Closure(SipClient): mixed, \Closure(MockHttpClient): mixed, int}> */
+    public static function sensitiveInputCallsThatFail(): iterable
+    {
+        $start = static fn (SipClient $sip): mixed => $sip->startSipSensitiveInput('SCL_1');
+        $stop = static fn (SipClient $sip): mixed => $sip->stopSipSensitiveInput('SCL_1', 'SI_1');
+        $list = static fn (SipClient $sip): mixed => $sip->listSipSensitiveInputs('SCL_1');
+
+        yield 'a start that timed out may have worked' => [$start, self::timeout(), 1];
+        yield 'so may a start LiveKit reports as failed' => [$start, self::unavailable(), 1];
+
+        // Stopping one twice is stopping it once, and a stop that got lost leaves the
+        // caller silenced.
+        yield 'a stop that timed out is sent again' => [$stop, self::timeout(), 2];
+        yield 'so is a stop LiveKit reports as failed' => [$stop, self::unavailable(), 2];
+
+        yield 'a list that timed out is sent again' => [$list, self::timeout(), 2];
+    }
+
+    /**
+     * Each start opens an input of its own, and the caller is silenced until the last one
+     * is stopped. A second start would open one that nobody has the id of.
+     *
+     * @param \Closure(SipClient): mixed      $call
+     * @param \Closure(MockHttpClient): mixed $failure
+     */
+    #[DataProvider('sensitiveInputCallsThatFail')]
+    public function testASensitiveInputIsNotStartedTwice(\Closure $call, \Closure $failure, int $expectedAttempts): void
+    {
+        self::assertSame($expectedAttempts, $this->timesSent($call, $failure));
+    }
+
     /** @return iterable<string, array{\Closure(SipClient): mixed, \Closure(MockHttpClient): mixed, int}> */
     public static function callsThatRingATelephone(): iterable
     {
         $dial = static fn (SipClient $sip): mixed => $sip->createSipParticipant('ST_outbound', '+15105550123', 'my-room');
         $transfer = static fn (SipClient $sip): mixed => $sip->transferSipParticipant('my-room', 'caller-7', 'tel:+15105550199');
 
-        $timeout = static fn (MockHttpClient $http): mixed => $http->pushException(
-            new class ('Operation timed out') extends \RuntimeException implements ClientExceptionInterface {}
-        );
-
-        yield 'a dial that timed out may be ringing' => [$dial, $timeout, 1];
-        yield 'a transfer that timed out may be ringing' => [$transfer, $timeout, 1];
+        yield 'a dial that timed out may be ringing' => [$dial, self::timeout(), 1];
+        yield 'a transfer that timed out may be ringing' => [$transfer, self::timeout(), 1];
 
         // livekit/sip answers a dial with a 5xx only while it has sent no INVITE, so that
         // an SDK with failover can go elsewhere without placing the call twice.
-        yield 'a dial LiveKit could not place goes to the next region' => [
-            $dial,
-            static fn (MockHttpClient $http): mixed => $http->pushResponse(
-                new Response(503, [], '{"code":"unavailable","msg":"cpu exhausted"}')
-            ),
-            2,
-        ];
+        yield 'a dial LiveKit could not place goes to the next region' => [$dial, self::unavailable(), 2];
 
         // It makes no such promise for a transfer: this one was accepted by the provider,
         // which then stopped saying how it was going.
@@ -1317,6 +1468,18 @@ final class SipClientTest extends TwirpTestCase
     #[DataProvider('callsThatRingATelephone')]
     public function testATelephoneIsNotRungTwice(\Closure $call, \Closure $failure, int $expectedAttempts): void
     {
+        self::assertSame($expectedAttempts, $this->timesSent($call, $failure));
+    }
+
+    /**
+     * How often $call goes out when the first attempt meets $failure and another region
+     * is there to answer the next.
+     *
+     * @param \Closure(SipClient): mixed      $call
+     * @param \Closure(MockHttpClient): mixed $failure
+     */
+    private function timesSent(\Closure $call, \Closure $failure): int
+    {
         RegionCache::shared()->clear();
         $failure($this->http);
         $this->http->pushResponse(new Response(200, [], '{"regions":[{"url":"https://other.livekit.cloud"}]}'));
@@ -1327,8 +1490,23 @@ final class SipClientTest extends TwirpTestCase
         } catch (TwirpException) {
         }
 
-        $attempts = array_filter($this->http->requests(), static fn ($r): bool => $r->getMethod() === 'POST');
-        self::assertCount($expectedAttempts, $attempts);
+        return count(array_filter($this->http->requests(), static fn ($r): bool => $r->getMethod() === 'POST'));
+    }
+
+    /** @return \Closure(MockHttpClient): mixed */
+    private static function timeout(): \Closure
+    {
+        return static fn (MockHttpClient $http): mixed => $http->pushException(
+            new class ('Operation timed out') extends \RuntimeException implements ClientExceptionInterface {}
+        );
+    }
+
+    /** @return \Closure(MockHttpClient): mixed */
+    private static function unavailable(): \Closure
+    {
+        return static fn (MockHttpClient $http): mixed => $http->pushResponse(
+            new Response(503, [], '{"code":"unavailable","msg":"cpu exhausted"}')
+        );
     }
 
     public function testTrunkFailuresStayPlainTwirpExceptions(): void
@@ -1355,10 +1533,10 @@ final class SipClientTest extends TwirpTestCase
         );
     }
 
-    public function testTheClientImplementsTheseRpcsAndNoDeletedOne(): void
+    public function testTheClientImplementsEveryLiveRpcAndNoDeletedOne(): void
     {
         $expected = [
-            // 16 of the 19 live rpcs of livekit.SIP; the three for sensitive input have no method yet
+            // 19 live rpcs of livekit.SIP
             'listSipTrunk',
             'createSipInboundTrunk',
             'createSipOutboundTrunk',
@@ -1375,6 +1553,9 @@ final class SipClientTest extends TwirpTestCase
             'deleteSipDispatchRule',
             'createSipParticipant',
             'transferSipParticipant',
+            'startSipSensitiveInput',
+            'stopSipSensitiveInput',
+            'listSipSensitiveInputs',
             // 3 convenience wrappers over the 'update' arm of the update rpcs
             'updateSipDispatchRuleFields',
             'updateSipInboundTrunkFields',

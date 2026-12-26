@@ -14,6 +14,7 @@ use LiveKit\Options\SipDispatchRuleUpdateOptions;
 use LiveKit\Options\SipInboundTrunkUpdateOptions;
 use LiveKit\Options\SipOutboundTrunkUpdateOptions;
 use LiveKit\Options\TransferSipParticipantOptions;
+use LiveKit\Proto\SensitiveInputInfo;
 use LiveKit\Proto\SIPDispatchRule;
 use LiveKit\Proto\SIPDispatchRuleInfo;
 use LiveKit\Proto\SIPInboundTrunkInfo;
@@ -21,15 +22,15 @@ use LiveKit\Proto\SIPOutboundConfig;
 use LiveKit\Proto\SIPOutboundTrunkInfo;
 use LiveKit\Proto\SIPParticipantInfo;
 use LiveKit\Proto\SIPTrunkInfo;
+use LiveKit\Proto\StopSensitiveInputResponse;
 use LiveKit\Proto\TransferSIPParticipantResponse;
 
 /**
- * The LiveKit SIP service: trunks, dispatch rules and SIP participants.
+ * The LiveKit SIP service: trunks, dispatch rules, SIP participants and sensitive input.
  *
- * Covers 16 of the 19 live RPCs of livekit.SIP plus the three partial-update convenience
- * wrappers; the three for sensitive input have no method yet. CreateSIPTrunk is absent on
- * purpose: it is commented out and marked DELETED in livekit_sip.proto at protocol
- * v1.52.0, so its Twirp route no longer exists.
+ * Covers the 19 live RPCs of livekit.SIP plus the three partial-update convenience
+ * wrappers. CreateSIPTrunk is absent on purpose: it is commented out and marked DELETED
+ * in livekit_sip.proto at protocol v1.52.0, so its Twirp route no longer exists.
  */
 interface SipClientInterface
 {
@@ -195,4 +196,42 @@ interface SipClientInterface
         string $transferTo,
         ?TransferSipParticipantOptions $options = null,
     ): TransferSIPParticipantResponse;
+
+    /**
+     * Starts a sensitive input on a call: until every one is stopped, the caller's voice is
+     * silenced and their keypad digits reach only the participants whose token lists
+     * 'call_input' in VideoGrant::$canReceiveSensitiveData. LiveKit Cloud only.
+     *
+     * Every start opens an input of its own. After a timeout or a 5xx, look for one with
+     * listSipSensitiveInputs() and stop it before starting again.
+     *
+     * @param string $sipCallId SIPParticipantInfo::getSipCallId(), or the sip.callID
+     *                          attribute of the participant
+     *
+     * @throws \LiveKit\Exceptions\TwirpException
+     */
+    public function startSipSensitiveInput(string $sipCallId): SensitiveInputInfo;
+
+    /**
+     * Stops one sensitive input. The caller is heard again once the call has none left.
+     * LiveKit Cloud only.
+     *
+     * Stopping one that is already stopped succeeds.
+     *
+     * @param string $sipCallId        the call it was started on
+     * @param string $sensitiveInputId SensitiveInputInfo::getSensitiveInputId(), from
+     *                                 startSipSensitiveInput()
+     *
+     * @throws \LiveKit\Exceptions\TwirpException
+     */
+    public function stopSipSensitiveInput(string $sipCallId, string $sensitiveInputId): StopSensitiveInputResponse;
+
+    /**
+     * Lists the sensitive inputs active on a call. LiveKit Cloud only.
+     *
+     * @return list<SensitiveInputInfo>
+     *
+     * @throws \LiveKit\Exceptions\TwirpException
+     */
+    public function listSipSensitiveInputs(string $sipCallId): array;
 }

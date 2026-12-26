@@ -6,6 +6,7 @@ namespace LiveKit\Tests\Grants;
 
 use LiveKit\Exceptions\ConfigurationException;
 use LiveKit\Grants\VideoGrant;
+use LiveKit\Proto\SensitivityClass;
 use LiveKit\Tests\Support\TestCase;
 use PHPUnit\Framework\Attributes\DataProvider;
 
@@ -57,7 +58,7 @@ final class VideoGrantTest extends TestCase
 
     public function test_blank_and_empty_values_are_omitted(): void
     {
-        self::assertSame([], new VideoGrant(room: '', canPublishSources: [], destinationRoom: '')->toArray());
+        self::assertSame([], new VideoGrant(room: '', canPublishSources: [], destinationRoom: '', canReceiveSensitiveData: [])->toArray());
     }
 
     /**
@@ -211,6 +212,80 @@ final class VideoGrantTest extends TestCase
 
             $grant = new VideoGrant(canPublishSources: [strtolower($name)]);
             self::assertSame([strtolower($name)], $grant->toArray()['canPublishSources']);
+        }
+    }
+
+    // ---------------------------------------------------------------------
+    // Sensitivity classes
+    //
+    // A token names one without its SC_ prefix and in lowercase. LiveKit reads any
+    // other name as no class at all, so a wrong one is a participant who is never
+    // sent the digits, and nothing that says so.
+    // ---------------------------------------------------------------------
+
+    /** @return iterable<string, array{string|int}> */
+    public static function acceptedSensitivityClasses(): iterable
+    {
+        yield 'the name in a token' => ['call_input'];
+        yield 'the proto enum constant' => [SensitivityClass::SC_CALL_INPUT];
+        yield 'the name in any case' => ['Call_Input'];
+    }
+
+    #[DataProvider('acceptedSensitivityClasses')]
+    public function test_a_sensitivity_class_is_written_the_way_livekit_reads_it(string|int $class): void
+    {
+        self::assertSame(
+            ['canReceiveSensitiveData' => ['call_input']],
+            new VideoGrant(canReceiveSensitiveData: [$class])->toArray()
+        );
+    }
+
+    /** @return iterable<string, array{string|int}> */
+    public static function rejectedSensitivityClasses(): iterable
+    {
+        // The constant's own name is the likely mistake: LiveKit does not know it either.
+        yield 'the name with its prefix' => ['SC_CALL_INPUT'];
+        yield 'a plausible typo' => ['callinput'];
+        yield 'an empty string' => [''];
+        yield 'SC_NONE itself' => [SensitivityClass::SC_NONE];
+        yield 'its name' => ['none'];
+        yield 'an integer the enum does not define' => [99];
+        yield 'a negative integer' => [-1];
+    }
+
+    #[DataProvider('rejectedSensitivityClasses')]
+    public function test_a_class_livekit_would_ignore_is_refused(string|int $class): void
+    {
+        $this->expectException(ConfigurationException::class);
+        $this->expectExceptionMessageMatches('/Use one of: call_input\b/');
+
+        new VideoGrant(canReceiveSensitiveData: [$class])->toArray();
+    }
+
+    public function test_sensitivity_classes_that_were_filtered_are_still_a_list(): void
+    {
+        /** @var list<string> $classes what a caller believes it has */
+        $classes = array_filter(['', 'call_input'], static fn (string $class): bool => $class !== '');
+
+        self::assertSame(
+            '{"canReceiveSensitiveData":["call_input"]}',
+            json_encode(new VideoGrant(canReceiveSensitiveData: $classes)->toArray())
+        );
+    }
+
+    /** As the track sources: a class LiveKit adds is accepted once the tree is regenerated. */
+    public function test_every_sensitivity_class_of_the_generated_enum_is_accepted(): void
+    {
+        $constants = new \ReflectionClass(SensitivityClass::class)->getConstants();
+        unset($constants['SC_NONE']);
+        self::assertNotSame([], $constants);
+
+        foreach ($constants as $name => $value) {
+            self::assertIsInt($value);
+            self::assertSame(
+                ['canReceiveSensitiveData' => [strtolower(substr($name, 3))]],
+                new VideoGrant(canReceiveSensitiveData: [$value])->toArray()
+            );
         }
     }
 }

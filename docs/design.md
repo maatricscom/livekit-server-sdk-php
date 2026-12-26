@@ -29,7 +29,7 @@ Packagist as an open-source library.
 | `RoomServiceClient` | 14 methods | full `livekit.RoomService` |
 | `EgressClient` | 10 methods | full `livekit.Egress` |
 | `IngressClient` | 4 methods | full `livekit.Ingress` |
-| `SipClient` | 16 RPCs (+3 convenience wrappers) | `livekit.SIP` minus the deleted `CreateSIPTrunk`; the three sensitive-input RPCs that came with v1.56.0 have no method yet |
+| `SipClient` | 19 RPCs (+3 convenience wrappers) | full `livekit.SIP` minus the deleted `CreateSIPTrunk` |
 | `AgentDispatchClient` | 3 RPCs (+1 convenience wrapper) | full `livekit.AgentDispatchService`; `getDispatch()` is `ListDispatch` filtered by id, since the service has no GetDispatch |
 | `AccessToken` / `TokenVerifier` | — | JWT minting and verification |
 | `WebhookReceiver` | — | signature + body-hash verification |
@@ -40,8 +40,8 @@ Packagist as an open-source library.
 - `ConnectorClient` (5 methods, LiveKit Cloud only)
 - Region failover against `*.livekit.cloud` (`/settings/regions`, exponential backoff), with three
   deliberate divergences from the Node SDK that no official SDK has: a `SipCallError` is not replayed,
-  neither is a call that could ring a telephone or run a participant's method twice, and an HTTP 451
-  region-pin redirect is followed. See the "Region failover" section of `README.md`.
+  neither is a call that could ring a telephone, run a participant's method or silence a caller twice, and
+  an HTTP 451 region-pin redirect is followed. See the "Region failover" section of `README.md`.
 
 The reasoning for deferring them held up: both arrived as new optional constructor parameters and one new
 client class. Because `ClientOptions` is built with named arguments, neither broke backward compatibility,
@@ -88,6 +88,7 @@ LiveKit\                            PSR-4 root -> src/
 ├─ ProtocolVersion                  GENERATED: the livekit/protocol tag src/Proto was built from
 ├─ Grants\
 │   ├─ VideoGrant  SIPGrant  AgentGrant  InferenceGrant  ObservabilityGrant
+│   ├─ AgentEndpointGrant  AgentThreadGrant  AgentDatabaseGrant
 │   ├─ ClaimGrants                  assembles the flat JWT payload
 │   └─ SensitiveCredentials         refuses to sign storage credentials into a token
 ├─ Services\
@@ -300,6 +301,7 @@ exp = now + ttl
 iat = now
 name, kind, kindDetails, metadata, attributes, sha256, roomPreset, roomConfig
 video: {...}   sip: {...}   agent: {...}   inference: {...}   observability: {...}
+agentEndpoint: {...}   agentThread: {...}   agentDatabase: {...}
 ```
 
 ### Tri-state grant fields — the highest-risk detail
@@ -315,9 +317,11 @@ They are modelled as `?bool`. **`null` omits the key; `false` emits `false`.** A
 own dedicated test class.
 
 Plain (non-nullable) bool grants use omitempty semantics — omitted when false. `canPublishSources`
-serializes to lowercase strings: `camera`, `microphone`, `screen_share`, `screen_share_audio`. An empty
-`attributes` map must not serialize as `[]` (PHP's `json_encode([])` produces an array, not an object) —
-it is omitted, matching Go's omitempty.
+serializes to lowercase strings: `camera`, `microphone`, `screen_share`, `screen_share_audio`.
+`canReceiveSensitiveData` does too, and drops the `SC_` of its constants as well: `call_input`. A name LiveKit
+does not know is no error in either list, it only permits nothing, so both are checked against the generated
+enum. An empty `attributes` map must not serialize as `[]` (PHP's `json_encode([])` produces an array, not an
+object) — it is omitted, matching Go's omitempty.
 
 ### TTL defaults
 
@@ -347,11 +351,12 @@ swallowed into an empty header, which would surface as an opaque 401.
 | SIP trunk / dispatch-rule methods | `sip.admin` |
 | `createSipParticipant` | `sip.call` |
 | `transferSipParticipant` | `roomAdmin` + `room` + `sip.call` |
+| `startSipSensitiveInput`, `stopSipSensitiveInput`, `listSipSensitiveInputs` | `sip.call` |
 | all AgentDispatch methods | `roomAdmin` + `room` |
 
 Two of these are counter-intuitive and were confirmed against the Node source: **`deleteRoom` uses
-`roomCreate`, not `roomAdmin`**, and the two SIP call methods use `sip.call`, not `sip.admin`. Getting
-either wrong produces 401s against a strict deployment.
+`roomCreate`, not `roomAdmin`**, and the SIP methods that act on a call use `sip.call`, not `sip.admin`.
+Getting either wrong produces 401s against a strict deployment.
 
 `roomAdmin` is room-scoped server-side, so the room name goes into the grant, not only into the request body.
 
@@ -427,11 +432,19 @@ $rooms->deleteRoom('my-room');
 - SIP option-name remapping from the Node SDK is preserved: `fromNumber` → `sipNumber`, the positional
   `number` → `sipCallTo`, `participantIdentity` defaults to `sip-participant`, `playDialtone` falls back
   to `playRingtone`.
-- `SipClient` implements 16 of the 19 live RPCs plus the Node convenience wrappers
+- `dialtone` wins over `playDialtone`, `SIP_DIALTONE_DISABLED` included. Sending both as they were given, as
+  the Node SDK does, would break that for the one value: LiveKit reads `play_dialtone` when `dialtone` is 0,
+  which on the wire is an unset field and `SIP_DIALTONE_DISABLED` alike, and then plays the ETSI tone. So "no
+  tone" goes out without `play_dialtone`. Any other tone goes out with it if it was given, because a LiveKit
+  built from a protocol before v1.53.2 reads nothing else.
+- `SipClient` implements the 19 live RPCs plus the Node convenience wrappers
   (`updateSipDispatchRuleFields`, `updateSipInboundTrunkFields`, `updateSipOutboundTrunkFields`).
   **`CreateSIPTrunk` is not implemented** — it is commented out and marked DELETED in the proto at v1.52.0,
-  so a PHP method for it would 404. The three for sensitive input, LiveKit Cloud only and new in v1.56.0, have
-  no method yet.
+  so a PHP method for it would 404.
+- `startSipSensitiveInput()` is sent once. Each start opens an input with an id of its own, and the caller
+  stays silenced until all of them are stopped, so a replay of a start that had worked leaves one open that
+  nobody can name. LiveKit documents no promise that its own 5xx rules that out, unlike for a dial. Stopping
+  an input twice is harmless and losing a stop is not, so `stopSipSensitiveInput()` fails over like any call.
 - `AgentDispatchClient::getDispatch()` is this package's own convenience over `ListDispatch` filtered by
   id, since `livekit.AgentDispatchService` has no `GetDispatch` rpc. It returns `null` for a dispatch that
   does not exist whether the deployment reports that as an empty list or as a `not_found` error — a

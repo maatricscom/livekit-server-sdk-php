@@ -4,7 +4,13 @@ declare(strict_types=1);
 
 namespace LiveKit\Tests\Grants;
 
+use LiveKit\Grants\AgentDatabaseGrant;
+use LiveKit\Grants\AgentEndpointGrant;
+use LiveKit\Grants\AgentGrant;
+use LiveKit\Grants\AgentThreadGrant;
 use LiveKit\Grants\ClaimGrants;
+use LiveKit\Grants\InferenceGrant;
+use LiveKit\Grants\ObservabilityGrant;
 use LiveKit\Grants\SIPGrant;
 use LiveKit\Grants\VideoGrant;
 use LiveKit\Proto\EncodedFileOutput;
@@ -75,6 +81,36 @@ final class ClaimGrantsTest extends TestCase
         $grants = new ClaimGrants()->setSip(new SIPGrant(call: true));
 
         self::assertSame(['sip' => ['call' => true]], $grants->toArray());
+    }
+
+    /** @return iterable<string, array{string, \Closure(ClaimGrants, bool): ClaimGrants}> */
+    public static function eachGrant(): iterable
+    {
+        yield 'video' => ['roomList', static fn (ClaimGrants $g, bool $granted): ClaimGrants => $g->setVideo(new VideoGrant(roomList: $granted))];
+        yield 'sip' => ['admin', static fn (ClaimGrants $g, bool $granted): ClaimGrants => $g->setSip(new SIPGrant(admin: $granted))];
+        yield 'agent' => ['dispatchAdmin', static fn (ClaimGrants $g, bool $granted): ClaimGrants => $g->setAgent(new AgentGrant(dispatchAdmin: $granted))];
+        yield 'inference' => ['perform', static fn (ClaimGrants $g, bool $granted): ClaimGrants => $g->setInference(new InferenceGrant(perform: $granted))];
+        yield 'observability' => ['write', static fn (ClaimGrants $g, bool $granted): ClaimGrants => $g->setObservability(new ObservabilityGrant(write: $granted))];
+        yield 'agentEndpoint' => ['call', static fn (ClaimGrants $g, bool $granted): ClaimGrants => $g->setAgentEndpoint(new AgentEndpointGrant(call: $granted))];
+        yield 'agentThread' => ['read', static fn (ClaimGrants $g, bool $granted): ClaimGrants => $g->setAgentThread(new AgentThreadGrant(read: $granted))];
+        yield 'agentDatabase' => ['read', static fn (ClaimGrants $g, bool $granted): ClaimGrants => $g->setAgentDatabase(new AgentDatabaseGrant(read: $granted))];
+    }
+
+    /**
+     * Their permissions share names: `read` is in two of them and `write` in three. One
+     * written under a neighbour's claim would be a permission over something else.
+     *
+     * @param \Closure(ClaimGrants, bool): ClaimGrants $set
+     */
+    #[DataProvider('eachGrant')]
+    public function test_every_grant_is_written_under_a_claim_of_its_own(string $permission, \Closure $set): void
+    {
+        $claim = (string) $this->dataName();
+
+        self::assertSame([$claim => [$permission => true]], $set(new ClaimGrants(), true)->toArray());
+
+        // Set, but granting nothing: still there, and an object.
+        self::assertSame(sprintf('{"%s":{}}', $claim), json_encode($set(new ClaimGrants(), false)->toArray()));
     }
 
     public function test_carries_participant_metadata_and_kind(): void

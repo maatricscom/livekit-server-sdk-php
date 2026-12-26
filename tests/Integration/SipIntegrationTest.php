@@ -19,7 +19,9 @@ use LiveKit\Proto\SIPDispatchRule;
 use LiveKit\Proto\SIPDispatchRuleIndividual;
 use LiveKit\Proto\SIPInboundTrunkInfo;
 use LiveKit\Proto\SIPOutboundTrunkInfo;
+use LiveKit\Services\SipClient;
 use LiveKit\Tests\Integration\Support\IntegrationTestCase;
+use PHPUnit\Framework\Attributes\DataProvider;
 
 /**
  * Trunks and dispatch rules are configuration: creating one costs nothing, rings
@@ -268,5 +270,34 @@ final class SipIntegrationTest extends IntegrationTestCase
             cleanup: fn () => $this->livekit->room->deleteRoom($room),
             describe: sprintf('room "%s"', $room),
         );
+    }
+
+    /** @return iterable<string, array{\Closure(SipClient): mixed}> */
+    public static function sensitiveInputCalls(): iterable
+    {
+        yield 'start' => [static fn (SipClient $sip): mixed => $sip->startSipSensitiveInput('SCL_does_not_exist')];
+        yield 'stop' => [static fn (SipClient $sip): mixed => $sip->stopSipSensitiveInput('SCL_does_not_exist', 'SI_does_not_exist')];
+        yield 'list' => [static fn (SipClient $sip): mixed => $sip->listSipSensitiveInputs('SCL_does_not_exist')];
+    }
+
+    /**
+     * On a live call these silence whoever is on the phone, so the call they name does not
+     * exist. LiveKit Cloud only: the open-source server answers unimplemented, and a
+     * project with the feature turned off failed_precondition, which are both a skip.
+     *
+     * @param \Closure(SipClient): mixed $call
+     */
+    #[DataProvider('sensitiveInputCalls')]
+    public function test_sensitive_input_on_a_call_that_does_not_exist_is_refused(\Closure $call): void
+    {
+        try {
+            $this->skipIfUnavailable(fn (): mixed => $call($this->noFailoverClient()->sip), 'Sensitive input');
+        } catch (TwirpException $e) {
+            self::assertSame(TwirpErrorCode::NOT_FOUND, $e->getTwirpCode(), $e->getMessage());
+
+            return;
+        }
+
+        self::fail('sensitive input on a call that does not exist should not have succeeded');
     }
 }

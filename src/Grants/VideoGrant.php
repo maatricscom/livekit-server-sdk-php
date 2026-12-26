@@ -6,6 +6,7 @@ namespace LiveKit\Grants;
 
 use LiveKit\Enums\ProtoEnum;
 use LiveKit\Exceptions\ConfigurationException;
+use LiveKit\Proto\SensitivityClass;
 use LiveKit\Proto\TrackSource;
 
 /**
@@ -26,6 +27,12 @@ final readonly class VideoGrant
      *                                                  — camera, microphone, screen_share,
      *                                                  screen_share_audio — or LiveKit\Proto\TrackSource
      *                                                  constants. Validated on serialization.
+     * @param list<string|int>|null $canReceiveSensitiveData Classes of sensitive data this participant may
+     *                                                       receive; none when left out. Either the names
+     *                                                       — call_input, for what a caller keys in during
+     *                                                       a SipClient::startSipSensitiveInput() — or
+     *                                                       LiveKit\Proto\SensitivityClass constants.
+     *                                                       Validated on serialization. LiveKit Cloud only.
      */
     public function __construct(
         public bool $roomCreate = false,
@@ -46,6 +53,7 @@ final readonly class VideoGrant
         public ?bool $canSubscribeMetrics = null,
         public ?bool $canManageAgentSession = null,
         public ?string $destinationRoom = null,
+        public ?array $canReceiveSensitiveData = null,
     ) {
     }
 
@@ -80,6 +88,32 @@ final readonly class VideoGrant
         }
 
         return strtolower($name);
+    }
+
+    /**
+     * Normalizes one sensitivity class to the name LiveKit reads in a token: lowercase, and
+     * without the SC_ its constant starts with.
+     *
+     * Checked for the reason the track sources are. LiveKit takes any other name for no
+     * class at all, SC_CALL_INPUT included, and the participant is just never sent the data.
+     */
+    private static function sensitivityClass(string|int $class): string
+    {
+        $names = [];
+
+        foreach (ProtoEnum::names(SensitivityClass::class) as $constant => $value) {
+            if ($value !== SensitivityClass::SC_NONE) {
+                $names[$value] = strtolower(substr($constant, strlen('SC_')));
+            }
+        }
+
+        $name = is_int($class) ? $names[$class] ?? null : strtolower($class);
+
+        if ($name === null || !in_array($name, $names, true)) {
+            throw ConfigurationException::unknownSensitivityClass((string) $class, array_values($names));
+        }
+
+        return $name;
     }
 
     /**
@@ -142,6 +176,10 @@ final readonly class VideoGrant
 
         if ($this->canManageAgentSession !== null) {
             $grant['canManageAgentSession'] = $this->canManageAgentSession;
+        }
+
+        if ($this->canReceiveSensitiveData !== null && $this->canReceiveSensitiveData !== []) {
+            $grant['canReceiveSensitiveData'] = array_map(self::sensitivityClass(...), array_values($this->canReceiveSensitiveData));
         }
 
         if ($this->destinationRoom !== null && $this->destinationRoom !== '') {

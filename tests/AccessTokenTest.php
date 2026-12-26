@@ -6,13 +6,17 @@ namespace LiveKit\Tests;
 
 use LiveKit\AccessToken;
 use LiveKit\Exceptions\ConfigurationException;
+use LiveKit\Grants\AgentDatabaseGrant;
+use LiveKit\Grants\AgentEndpointGrant;
 use LiveKit\Grants\AgentGrant;
+use LiveKit\Grants\AgentThreadGrant;
 use LiveKit\Grants\InferenceGrant;
 use LiveKit\Grants\ObservabilityGrant;
 use LiveKit\Grants\SIPGrant;
 use LiveKit\Grants\VideoGrant;
 use LiveKit\Options\AccessTokenOptions;
 use LiveKit\Proto\RoomConfiguration;
+use LiveKit\Proto\SensitivityClass;
 use LiveKit\Proto\TrackSource;
 use LiveKit\Tests\Support\TestCase;
 
@@ -372,11 +376,32 @@ final class AccessTokenTest extends TestCase
                         canSubscribeMetrics: false,
                         canManageAgentSession: true,
                         destinationRoom: 'other-room',
+                        canReceiveSensitiveData: [SensitivityClass::SC_CALL_INPUT],
                     ))
                     ->addSipGrant(new SIPGrant(admin: true, call: true))
                     ->addAgentGrant(new AgentGrant(admin: true, simulationAdmin: true, dispatchAdmin: true))
                     ->addInferenceGrant(new InferenceGrant(perform: true))
-                    ->addObservabilityGrant(new ObservabilityGrant(write: true))
+                    ->addObservabilityGrant(new ObservabilityGrant(write: true, clientWrite: true))
+                    ->addAgentEndpointGrant(new AgentEndpointGrant(call: true, agentName: 'support', deployment: 'eu'))
+                    ->addAgentThreadGrant(new AgentThreadGrant(
+                        all: true,
+                        scope: 'my-scope',
+                        threadIds: ['thread-1', 'thread-2'],
+                        list: true,
+                        create: true,
+                        write: true,
+                        read: true,
+                        delete: true,
+                        sql: true,
+                    ))
+                    ->addAgentDatabaseGrant(new AgentDatabaseGrant(
+                        databaseIds: ['DB_1', 'DB_2'],
+                        read: true,
+                        write: true,
+                        delete: true,
+                        create: true,
+                        list: true,
+                    ))
                     ->setSha256('Zm9vYmFy');
             }],
         ];

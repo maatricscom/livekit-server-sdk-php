@@ -47,6 +47,18 @@ final class ConfigurationException extends \InvalidArgumentException implements 
         ));
     }
 
+    /** @param list<string> $known */
+    public static function unknownSensitivityClass(string $class, array $known): self
+    {
+        return new self(sprintf(
+            '"%s" is not a class of sensitive data LiveKit reads in a token. Use one of: %s. An '
+            . 'unrecognised class is ignored rather than rejected, so an unchecked one would mint a '
+            . 'token whose holder is never sent the data.',
+            $class,
+            implode(', ', $known)
+        ));
+    }
+
     public static function sensitiveCredentialsInRoomConfig(): self
     {
         return new self(
