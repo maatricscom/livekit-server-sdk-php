@@ -16,6 +16,7 @@ use LiveKit\Proto\EncodedFileOutput;
 use LiveKit\Proto\ListEgressResponse;
 use LiveKit\Proto\SegmentedFileOutput;
 use LiveKit\Proto\StartEgressRequest;
+use LiveKit\Proto\StreamDestination;
 use LiveKit\Proto\StreamOutput;
 use LiveKit\Proto\WebhookConfig;
 
@@ -61,13 +62,16 @@ interface EgressClientInterface
     public function updateLayout(string $egressId, string $layout): EgressInfo;
 
     /**
-     * @param list<string>|null $addOutputUrls
-     * @param list<string>|null $removeOutputUrls
+     * @param list<string>|null            $addOutputUrls
+     * @param list<string>|null            $removeOutputUrls
+     * @param list<StreamDestination>|null $addDestinations  streams to add, each under an id of your choice
+     *                                                       that its StreamInfo carries back
      */
     public function updateStream(
         string $egressId,
         ?array $addOutputUrls = null,
         ?array $removeOutputUrls = null,
+        ?array $addDestinations = null,
     ): EgressInfo;
 
     /**

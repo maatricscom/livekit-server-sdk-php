@@ -218,8 +218,8 @@ method of its own:
 | `ObservabilityGrant` | `addObservabilityGrant()` | publishing observability data, or a client SDK's telemetry alone |
 
 Mind the difference between two of these. `AgentEndpointGrant` without an `agentName` is for **every** agent in
-the project, and so is one whose `agentName` turned out blank. `AgentThreadGrant` starts from nothing: the
-threads to read or write have to be named in `threadIds`, unless `all` is set.
+the project, so one whose `agentName` turned out blank is refused rather than read that way. `AgentThreadGrant`
+starts from nothing: the threads to read or write have to be named in `threadIds`, unless `all` is set.
 
 ## Webhooks
 

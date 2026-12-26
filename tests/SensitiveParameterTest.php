@@ -24,7 +24,7 @@ use PHPUnit\Framework\Attributes\DataProvider;
 final class SensitiveParameterTest extends TestCase
 {
     /** What this package calls a parameter that holds a credential. */
-    private const string CREDENTIAL = '/secret|password|jwt|token|authHeader|whatsappApiKey|OutputUrls/i';
+    private const string CREDENTIAL = '/secret|password|jwt|token|authHeader|whatsappApiKey|OutputUrls|addDestinations/i';
 
     /** Matched by the pattern, but a cursor or a timestamp rather than a credential. */
     private const array NOT_A_CREDENTIAL = [
