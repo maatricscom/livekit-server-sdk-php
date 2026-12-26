@@ -16,6 +16,9 @@ use Psr\Http\Message\StreamFactoryInterface;
  * Resolves PSR-18 and PSR-17 implementations, preferring whatever the caller
  * injected and falling back to php-http/discovery.
  *
+ * An injected client is returned as it is, timeout and all. One that discovery
+ * found has nobody's timeout, so it comes back as a DiscoveredClient.
+ *
  * Note the exception type: Psr18ClientDiscovery::find() catches
  * DiscoveryFailedException internally and rethrows NotFoundException, so
  * catching DiscoveryFailedException here would never fire.
@@ -29,7 +32,7 @@ final class HttpClientResolver
         }
 
         try {
-            return Psr18ClientDiscovery::find();
+            return DiscoveredClient::wrap(Psr18ClientDiscovery::find());
         } catch (NotFoundException $e) {
             throw ConfigurationException::noHttpClient($e);
         }

@@ -43,6 +43,7 @@ use LiveKit\Proto\UpdateRoomMetadataRequest;
 use LiveKit\Proto\UpdateSubscriptionsRequest;
 use LiveKit\Proto\UpdateSubscriptionsResponse;
 use LiveKit\Services\RoomServiceClient;
+use LiveKit\Tests\Support\LimitRecordingClient;
 use LiveKit\Tests\Support\MockHttpClient;
 use LiveKit\Tests\Support\TwirpTestCase;
 use Nyholm\Psr7\Response;
@@ -621,6 +622,34 @@ final class RoomServiceClientTest extends TwirpTestCase
             ->performRpc('my-room', 'alice', 'greet', '{}', $responseTimeoutMs);
 
         self::assertFalse($this->http->lastRequest()->hasHeader('X-Twirp-Timeout-Ms'));
+    }
+
+    /** @return iterable<string, array{int|null, int}> */
+    public static function performRpcWaits(): iterable
+    {
+        yield 'the window the server assumes' => [null, 30];
+        yield 'a window the caller asked for' => [60_000, 75];
+        yield 'a window that is not whole seconds' => [1_500, 17];
+        // What the request carries when no window was set.
+        yield 'a window of zero' => [0, 30];
+    }
+
+    /**
+     * LiveKit's own wait is the window and a round trip to the participant: up to 22 seconds
+     * when the request names no window. Ending ours before that would lose a reply that was
+     * still on its way, from a method that has run.
+     */
+    #[DataProvider('performRpcWaits')]
+    public function testPerformRpcOutwaitsTheServer(?int $responseTimeoutMs, int $limit): void
+    {
+        $psr17 = $this->psr17();
+        $this->http->pushResponse($this->protoResponse(new PerformRpcResponse()));
+        $http = new LimitRecordingClient($this->http);
+
+        new RoomServiceClient(self::HOST, self::API_KEY, self::API_SECRET, null, $http, $psr17, $psr17)
+            ->performRpc('my-room', 'alice', 'greet', '{}', $responseTimeoutMs);
+
+        self::assertSame([$limit], $http->limits());
     }
 
     /** @return iterable<string, array{\Closure(MockHttpClient): mixed}> */

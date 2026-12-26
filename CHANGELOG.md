@@ -10,6 +10,8 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 **Breaking for implementors of two client interfaces.** `SipClientInterface` gains three methods, and
 `EgressClientInterface::updateStream()` a fourth parameter. Every existing call stays as it is. A `match`
 without a `default` needs an arm for each value its enum gained; `WebhookEventType` and `JobStatus` gained one.
+If you pass in no HTTP client, a call to a server that does not answer now ends, and one that is answered with a
+redirect fails on Symfony's client too. See *Changed* and *Security*.
 
 The generated classes now come from `livekit/protocol` **v1.56.0**, up from v1.52.0. No class, method or field
 was removed. One generated constant has a new value, `DataTrackExtensionID::DTEI_PARTICIPANT_SID`, which nothing
@@ -20,6 +22,10 @@ here sends.
 - `AccessToken::toJwt()` refuses a credential in the three egress configurations v1.56.0 adds to a room
   configuration: `room_egress`, `participant_egress` and `track_egress`. They take the same storage secrets
   and stream URLs as the older three, and LiveKit's Go SDK does not check them.
+- The Symfony HTTP client this package finds for itself no longer follows redirects. On a 307 or a 308 it sent
+  the body of the request along, wherever it pointed, and that can hold a SIP password or a storage secret. The
+  token stayed behind. The call throws a `TwirpException` that names the target instead, as it always has with
+  Guzzle. A client you pass in is not touched: create Symfony's with `max_redirects` set to 0.
 
 ### Added
 
@@ -42,12 +48,28 @@ here sends.
 
 ### Changed
 
+- A server that never answers no longer holds the process. When you pass in no HTTP client, the one this package
+  finds, Guzzle's or Symfony's, gives up on each request two seconds after LiveKit should have answered: 12
+  seconds by default, or your `requestTimeout` and two. The call throws a `TwirpException` with the code
+  `unavailable`, and failover treats it like any other transport error. Guzzle used to wait for as long as the
+  connection stayed open. Calls that are meant to take long get longer: one that waits for a phone has the
+  ringing timeout and four seconds, and `performRpc()` has `responseTimeoutMs` and fifteen, or 30 seconds when
+  you pass none. A client you pass in is not touched, and `requestTimeout: 0` turns the limit off.
+- On the same clients, the list of regions that is asked for after a failure gets two seconds, as in LiveKit's
+  Node and Python SDKs.
 - A webhook about a cancelled agent job says `JobStatus::JS_CANCELLED`. The older classes did not know that
   status and read it as `JS_PENDING`, a job still waiting to start.
 - `playDialtone` is deprecated upstream in favour of `dialtone`. It still works. What is new is the silenced
   `E_USER_DEPRECATED` its generated setter raises, which an error handler that logs those will show.
 - `AgentGrant::$databaseAdmin` was removed upstream in v1.54.1, so a LiveKit from then on ignores it. The
   option stays for one that is older.
+
+### Fixed
+
+- With Symfony's client, an answer that broke off after its headers came out as a plain `RuntimeException`, past
+  a `catch (LiveKitException)` and past failover. With Diactoros or Slim for PSR-7 it was worse: the part that had
+  arrived was taken for the whole, so a list could come back short with nothing to show for it. Both are a
+  `TwirpException` now, and failover handles them.
 
 ## [Unreleased]
 

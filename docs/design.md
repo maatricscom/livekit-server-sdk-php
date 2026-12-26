@@ -99,6 +99,8 @@ LiveKit\                            PSR-4 root -> src/
 ├─ Http\
 │   ├─ TwirpClient                  the only place that speaks HTTP
 │   ├─ HttpClientResolver           PSR-18/PSR-17 injection with discovery fallback
+│   ├─ DiscoveredClient             what discovery found, held to a time limit per request
+│   ├─ TimeLimitedClient            the interface for that, which PSR-18 lacks
 │   └─ Failover  RegionCache  DialTimeout
 ├─ Options\                         final readonly DTOs, including AccessTokenOptions and ClientOptions
 │                                   (EgressBaseOptions is the one abstract readonly base, shared by
@@ -133,8 +135,9 @@ $livekit->room->createRoom(new CreateRoomOptions(name: 'my-room'));
 
 ### Design boundaries
 
-- `TwirpClient` is the only component that performs I/O. Every service client depends on it through a
-  narrow method and can be unit-tested with a mock PSR-18 client, with no live server.
+- `TwirpClient` is the only component that performs I/O; `DiscoveredClient` only passes its requests on. Every
+  service client depends on it through a narrow method and can be unit-tested with a mock PSR-18 client, with
+  no live server.
 - `Grants\*` are pure value objects with one job: serialize to the exact JWT claim shape LiveKit's Go
   server expects. They have no knowledge of HTTP or of protobuf.
 - `Options\*` are pure readonly DTOs that map to protobuf request messages. Service clients own the mapping.
@@ -226,6 +229,7 @@ final readonly class TwirpClient
         ?int $timeoutSeconds = null,   // overrides ClientOptions per call
         bool $replayable = true,       // false: one attempt, whatever fails
         bool $replayUnanswered = true, // false: no other region after a timeout
+        ?int $waitSeconds = null,      // how long to wait when LiveKit is given no deadline
     ): Message;
 }
 ```
@@ -281,6 +285,30 @@ resolves them. Discovery failure throws `Http\Discovery\Exception\NotFoundExcept
 `DiscoveryFailedException`, which `Psr18ClientDiscovery::find()` catches and converts; a catch on the wrong
 class never fires. The SDK catches `NotFoundException` and rethrows a `ConfigurationException` naming the
 packages the user can install.
+
+A client that was passed in is used exactly as it came. One that discovery found was configured by nobody, and
+Guzzle left alone waits forever, so it is wrapped in a `DiscoveredClient` and every request has a limit:
+
+| Request | Limit |
+|---|---|
+| any call | the deadline LiveKit was given, plus 2 seconds for its answer to arrive |
+| `performRpc()`, which gives it none | the response window plus 15 seconds |
+| `GET /settings/regions` | 2 seconds, as in the Node and Python SDKs |
+
+The limit goes with the request and not with the client, because a call that waits for a phone to be answered
+stays open for longer than any limit that would suit the others. PSR-18 cannot carry one, hence
+`TimeLimitedClient`: `TwirpClient` decides how long, and `DiscoveredClient` says it in Guzzle's terms or in
+Symfony's. In Guzzle's that means `send()` instead of `sendRequest()`, with redirects and HTTP errors turned
+off as `sendRequest()` has them: following a redirect would hand the token to whatever it points at. In Symfony's
+it means two options, since `max_duration` is the limit but `timeout`, how long the connection may be silent,
+is 60 seconds by default and would end a longer ring first. Symfony's client follows redirects by itself. It
+keeps the token back but not the body, which can hold a SIP password or a storage secret, so that is turned off
+for the client as a whole.
+
+Reading the body belongs to the request. Symfony's client returns once it has the headers, so a connection can
+break, or the time run out, while the body is read. PSR-7 reports that as a `RuntimeException`, and some
+implementations only as a PHP warning next to the part that arrived, so `TwirpClient` turns either into the
+transport error it is.
 
 No hard dependency on Guzzle. Laravel apps already ship Guzzle and Symfony apps already ship
 `symfony/http-client`; discovery picks up whichever is present, so users add nothing. `composer.json` sets
@@ -487,7 +515,8 @@ The single biggest weakness of the existing PHP SDK is that its tests require a 
 RTMP tunnel, so nothing runs in ordinary CI. This SDK is fully unit-testable.
 
 - **Transport:** mock PSR-18 client. Assert URL, method, headers, content type, body bytes, request-id
-  stability across retries, host normalization, timeout propagation.
+  stability across retries, host normalization, timeout propagation. The time limits are tested on Guzzle's and
+  Symfony's own mock transports, and once with a real clock against `livekit/test-server`.
 - **Errors:** synthetic `{code, msg, meta}` bodies covering unknown codes (`malformed`), SIP metadata,
   `error_details` preservation, and non-JSON error bodies.
 - **Grants:** a dedicated test class for tri-state serialization — `null` omits, `false` emits, `true`
@@ -541,8 +570,10 @@ RTMP tunnel, so nothing runs in ordinary CI. This SDK is fully unit-testable.
 - **A second runtime:** one job runs the unit suite against `ext-protobuf`. The pure-PHP runtime and the
   extension do not agree on every edge case — each accepts malformed input the other rejects — so testing
   only the one Composer installs leaves half the installed base unexercised.
-- **PSR-18 matrix:** the suite runs against both `guzzlehttp/guzzle` and `symfony/http-client` as a
-  dev-dependency axis, since discovery behaviour differs per implementation.
+- **PSR-18 matrix:** `guzzlehttp/guzzle` and `symfony/http-client` are both development dependencies, since each
+  is given its time limit in its own terms and PHPStan has to know both. CI also runs the unit and mock-server
+  suites with each one alone, because discovery behaves differently per implementation and prefers Symfony's
+  when it has the choice.
 - `.gitattributes` with `export-ignore` for `/tests`, `/.github`, `/bin`, `/docs`, `/.claude`, the
   contributor-facing documents and the analyser configuration, keeping the dist tarball to `src/`,
   `metadata/`, `examples/` and the five documents a consumer might read: README, CHANGELOG, SECURITY,

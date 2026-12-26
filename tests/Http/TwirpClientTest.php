@@ -17,6 +17,7 @@ use LiveKit\Options\ClientOptions;
 use LiveKit\Proto\CreateRoomRequest;
 use LiveKit\Proto\Room;
 use LiveKit\ProtocolVersion;
+use LiveKit\Tests\Support\LimitRecordingClient;
 use LiveKit\Tests\Support\MockHttpClient;
 use LiveKit\Tests\Support\TestCase;
 use Nyholm\Psr7\Factory\Psr17Factory;
@@ -24,11 +25,13 @@ use Nyholm\Psr7\Response;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\TestWith;
 use Psr\Http\Client\ClientExceptionInterface;
+use Psr\Http\Client\ClientInterface;
+use Psr\Http\Message\StreamInterface;
 
 final class TwirpClientTest extends TestCase
 {
     private function transport(
-        MockHttpClient $http,
+        ClientInterface $http,
         ?ClientOptions $options = null,
         string $host = 'https://example.livekit.cloud',
         ?RegionCache $regionCache = null,
@@ -373,6 +376,153 @@ final class TwirpClientTest extends TestCase
         }
     }
 
+    public function test_an_answer_that_breaks_off_is_a_transport_failure_too(): void
+    {
+        $http = new MockHttpClient();
+        $http->pushResponse(new Response(200, ['Content-Type' => 'application/protobuf'], self::bodyThatCannotBeRead()));
+
+        try {
+            $this->transport($http, host: 'https://livekit.example.com')
+                ->request('RoomService', 'CreateRoom', new CreateRoomRequest(), Room::class, 'jwt');
+            self::fail('Expected a TwirpException');
+        } catch (TwirpException $e) {
+            self::assertSame(TwirpErrorCode::UNAVAILABLE, $e->getTwirpCode());
+            self::assertSame(0, $e->getHttpStatus(), 'The 200 it began with says nothing about the rest.');
+            self::assertInstanceOf(\RuntimeException::class, $e->getPrevious());
+        }
+    }
+
+    /** A stream that answers getContents() with $read, which is how each PSR-7 library differs. */
+    private function answering(\Closure $read): MockHttpClient
+    {
+        $body = $this->createStub(StreamInterface::class);
+        $body->method('getContents')->willReturnCallback($read);
+
+        return new MockHttpClient()
+            ->pushResponse(new Response(200, ['Content-Type' => 'application/protobuf'])->withBody($body));
+    }
+
+    /** @return iterable<string, array{\Closure(): string, string}> */
+    public static function readsThatFailQuietly(): iterable
+    {
+        // A message of its own: this is a room, less everything that followed its name.
+        yield 'Symfony warns, and the part that arrived is returned' => [static function (): string {
+            trigger_error('Operation timed out', E_USER_WARNING);
+
+            return new Room()->setName('my-room')->serializeToString();
+        }, 'Operation timed out'];
+
+        // So is nothing at all: a room with every field at its default.
+        yield 'PHP notes that it could not read, and nothing is returned' => [static function (): string {
+            $unreadable = fopen('/dev/null', 'w');
+            self::assertIsResource($unreadable);
+
+            return (string) stream_get_contents($unreadable);
+        }, 'failed with errno'];
+    }
+
+    /**
+     * Diactoros and Slim report a body that breaks off no other way.
+     *
+     * @param \Closure(): string $read
+     */
+    #[DataProvider('readsThatFailQuietly')]
+    public function test_part_of_an_answer_is_not_taken_for_all_of_it(\Closure $read, string $reason): void
+    {
+        $this->expectException(TwirpException::class);
+        $this->expectExceptionMessage($reason);
+
+        $this->transport($this->answering($read), host: 'https://livekit.example.com')
+            ->request('RoomService', 'CreateRoom', new CreateRoomRequest(), Room::class, 'jwt');
+    }
+
+    /** By a client that logs what it receives, say. Read from where that stopped, it is empty. */
+    public function test_a_body_that_has_been_read_already_is_read_from_the_start(): void
+    {
+        $response = $this->roomResponse('my-room');
+        $response->getBody()->getContents();
+
+        $room = $this->transport(new MockHttpClient()->pushResponse($response))
+            ->request('RoomService', 'CreateRoom', new CreateRoomRequest(), Room::class, 'jwt');
+
+        self::assertSame('my-room', $room->getName());
+    }
+
+    public function test_a_deprecation_raised_while_reading_is_not_a_failure(): void
+    {
+        $http = $this->answering(static function (): string {
+            @trigger_error('Since some/package 2.0: use something else', E_USER_DEPRECATED);
+
+            return new Room()->setName('my-room')->serializeToString();
+        });
+
+        $room = $this->transport($http)
+            ->request('RoomService', 'CreateRoom', new CreateRoomRequest(), Room::class, 'jwt');
+
+        self::assertSame('my-room', $room->getName());
+    }
+
+    // ---------------------------------------------------------------------
+    // Time limits
+    //
+    // LiveKit is told how long it has, and a server that never answers does not care. So
+    // the wait ends here as well, on a client that can be told to end it. PSR-18 has no
+    // way to say so, which leaves out a client the application passed in.
+    // ---------------------------------------------------------------------
+
+    /** @return iterable<string, array{ClientOptions, int|null, int|null, int|null}> */
+    public static function limits(): iterable
+    {
+        yield 'the default timeout' => [new ClientOptions(), null, null, 12];
+        yield 'a timeout for every call' => [new ClientOptions(requestTimeout: 25), null, null, 27];
+        yield 'a timeout for this call, which rings a phone' => [new ClientOptions(), 32, null, 34];
+        yield 'no timeout' => [new ClientOptions(requestTimeout: 0), null, null, null];
+        yield 'a negative timeout, which is none either' => [new ClientOptions(requestTimeout: -5), null, null, null];
+        yield 'a call that gives LiveKit no deadline' => [new ClientOptions(), 0, 30, 30];
+        // Fits in no HTTP client's milliseconds, and adding the margin would overflow it.
+        yield 'a timeout meant as forever' => [new ClientOptions(requestTimeout: PHP_INT_MAX), null, null, 86_402];
+    }
+
+    #[DataProvider('limits')]
+    public function test_the_wait_ends_a_little_after_livekit_should_have_answered(
+        ClientOptions $options,
+        ?int $timeoutSeconds,
+        ?int $waitSeconds,
+        ?int $limit,
+    ): void {
+        $http = new MockHttpClient();
+        $http->pushResponse($this->roomResponse('my-room'));
+        $client = new LimitRecordingClient($http);
+
+        $this->transport($client, $options)->request(
+            'RoomService',
+            'CreateRoom',
+            new CreateRoomRequest(),
+            Room::class,
+            'jwt',
+            timeoutSeconds: $timeoutSeconds,
+            waitSeconds: $waitSeconds,
+        );
+
+        self::assertSame([$limit], $client->limits());
+    }
+
+    public function test_each_attempt_has_the_whole_limit_and_the_region_list_a_short_one(): void
+    {
+        $http = new MockHttpClient();
+        $http->pushResponse($this->twirpErrorResponse(503, 'unavailable'));
+        $http->pushResponse($this->regionsResponse('https://a.livekit.cloud', 'https://b.livekit.cloud'));
+        $http->pushResponse($this->twirpErrorResponse(503, 'unavailable'));
+        $http->pushResponse($this->roomResponse('my-room'));
+        $client = new LimitRecordingClient($http);
+
+        $this->transport($client, $this->noBackoff())
+            ->request('RoomService', 'CreateRoom', new CreateRoomRequest(), Room::class, 'jwt');
+
+        // The list is asked of the host that has just failed, with the call still waiting.
+        self::assertSame([12, 2, 12, 12], $client->limits());
+    }
+
     // ---------------------------------------------------------------------
     // Region failover
     //
@@ -558,6 +708,20 @@ final class TwirpClientTest extends TestCase
         yield 'a gateway gave up waiting' => [static fn (MockHttpClient $http): mixed => $http->pushResponse(
             new Response(504, ['Content-Type' => 'text/html'], '<h1>504 Gateway Time-out</h1>')
         )];
+        yield 'the answer broke off' => [static fn (MockHttpClient $http): mixed => $http->pushResponse(
+            new Response(200, ['Content-Type' => 'application/protobuf'], self::bodyThatCannotBeRead())
+        )];
+    }
+
+    /**
+     * What is left of an answer whose connection broke, or whose time ran out, after the
+     * headers. Symfony's client returns as soon as it has those and fetches the body while
+     * it is read, so this is where it reports either.
+     */
+    private static function bodyThatCannotBeRead(): StreamInterface
+    {
+        // Opened for writing only: reading it is the RuntimeException PSR-7 asks for.
+        return new Psr17Factory()->createStreamFromFile('/dev/null', 'w');
     }
 
     /** @return iterable<string, array{\Closure(MockHttpClient): mixed}> */
@@ -797,6 +961,19 @@ final class TwirpClientTest extends TestCase
         }
 
         self::assertSame(2, $http->requestCount());
+    }
+
+    public function test_a_region_list_that_breaks_off_surfaces_the_original_error(): void
+    {
+        $http = new MockHttpClient();
+        $http->pushResponse($this->twirpErrorResponse(503, 'unavailable', 'primary is down'));
+        $http->pushResponse(new Response(200, ['Cache-Control' => 'max-age=60'], self::bodyThatCannotBeRead()));
+
+        $this->expectException(TwirpException::class);
+        $this->expectExceptionMessage('primary is down');
+
+        $this->transport($http, $this->noBackoff())
+            ->request('RoomService', 'CreateRoom', new CreateRoomRequest(), Room::class, 'jwt');
     }
 
     public function test_one_usable_region_among_malformed_ones_is_enough(): void

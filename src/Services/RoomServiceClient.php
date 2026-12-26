@@ -45,6 +45,16 @@ final class RoomServiceClient extends ServiceBase implements RoomServiceClientIn
     /** Matches the 16 bytes every other LiveKit SDK puts on a data packet. */
     private const int NONCE_BYTES = 16;
 
+    /** The response window LiveKit assumes when performRpc() names none. Older versions assume ten. */
+    private const int DEFAULT_RESPONSE_WINDOW_SECONDS = 15;
+
+    /**
+     * How much longer than the response window to wait for performRpc(). LiveKit adds a round
+     * trip to the participant: seven seconds today, two in older versions. This is twice as
+     * much, so that it can grow again without costing a reply that was on its way.
+     */
+    private const int RPC_WAIT_MARGIN_SECONDS = 15;
+
     #[\Override]
     public function createRoom(CreateRoomOptions $options): Room
     {
@@ -438,7 +448,7 @@ final class RoomServiceClient extends ServiceBase implements RoomServiceClientIn
      * @param int|null $responseTimeoutMs how long the participant may take to reply; the server
      *                                    has a default when this is null. It bounds this call in
      *                                    place of ClientOptions::$requestTimeout, and an HTTP client
-     *                                    with a timeout of its own needs one that is longer still.
+     *                                    you pass in needs a timeout that is longer still.
      */
     #[\Override]
     public function performRpc(
@@ -469,6 +479,20 @@ final class RoomServiceClient extends ServiceBase implements RoomServiceClientIn
             // whatever X-Twirp-Timeout-Ms says.
             timeoutSeconds: 0,
             replayable: false,
+            waitSeconds: self::rpcWait($responseTimeoutMs),
         );
+    }
+
+    /**
+     * How long, in seconds, to wait for a server that has been told no deadline and may be
+     * waiting for the participant.
+     */
+    private static function rpcWait(?int $responseTimeoutMs): int
+    {
+        $window = $responseTimeoutMs !== null && $responseTimeoutMs > 0
+            ? (int) ceil($responseTimeoutMs / 1000)
+            : self::DEFAULT_RESPONSE_WINDOW_SECONDS;
+
+        return $window + self::RPC_WAIT_MARGIN_SECONDS;
     }
 }

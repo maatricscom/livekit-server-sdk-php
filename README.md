@@ -52,8 +52,9 @@ composer require maatrics/livekit-server-sdk-php guzzlehttp/guzzle
 ```
 
 Declining the plugin is the one case worth knowing about. The install still succeeds, because
-`php-http/discovery` satisfies the requirement on paper, but nothing is left that can send a request and the
-first call raises `Http\Discovery\Exception\NotFoundException`. Installing any client clears it.
+`php-http/discovery` satisfies the requirement on paper, but nothing is left that can send a request, and
+creating a client raises a `LiveKit\Exceptions\ConfigurationException` that says so. Installing any client
+clears it.
 
 ### The protobuf C extension
 
@@ -275,13 +276,42 @@ Pass `skipAuth: true` to `receive()` only in local development, when you have no
 
 ## Timeouts
 
-`ClientOptions::$requestTimeout` (in seconds, default 10) is sent as the `X-Twirp-Timeout-Ms` header, which
-tells the *server* how long it may spend on the request. The header is LiveKit's own rather than Twirp's,
-and its open-source server enforces it: the work is cancelled once the time is up, so a value shorter than
-a call needs cuts the call off. It is not, and cannot be, a client-side socket timeout, because **PSR-18
-defines no per-request timeout at all**. If the server never responds — a dropped connection, a network
-partition — a PSR-18 client with no timeout configured will hang indefinitely, not throw. Configure a
-client-side timeout yourself on whatever HTTP client you inject:
+`ClientOptions::$requestTimeout` (in seconds, default 10) is how long LiveKit may take over a request. It is
+sent as the `X-Twirp-Timeout-Ms` header, which is LiveKit's own rather than Twirp's, and its open-source
+server enforces it: the work is cancelled once the time is up, so a value shorter than a call needs cuts the
+call off.
+
+That does nothing about a server that never responds, because the connection dropped or the network is
+partitioned. So the wait ends on this side as well: when you pass in no HTTP client, the one this package
+finds gives up two seconds after LiveKit should have answered, and the call throws a `TwirpException` with
+the code `unavailable`. A call that is meant to take long gets the time it needs:
+
+| | given up after |
+|---|---|
+| most calls | `requestTimeout` + 2 seconds: 12 by default |
+| a call that waits for a phone to be answered | the ringing timeout + 4 seconds, 34 by default, or your own `timeout` + 2 if that is longer |
+| `performRpc()` | `responseTimeoutMs` + 15 seconds, or 30 when you pass none |
+
+This works on Guzzle, and on Symfony's client from version 6.2. Any other client that discovery finds is
+used as it is, with whatever timeout it has by default.
+
+> [!IMPORTANT]
+> **That is per attempt, not per call.** On a LiveKit Cloud host `failover` is on by default, so a retryable
+> failure is replayed against other regions, up to three attempts, and each starts the time again. By default
+> a call that no region answers takes about 37 seconds to fail: three attempts of 12, and the pauses between
+> them. If bounded latency matters more to you than surviving a bad region, as it does on a request serving a
+> web page, set `new ClientOptions(failover: false)` and handle the failure yourself.
+
+For the calls in the first row, a `requestTimeout` of zero or less turns both off. No header is sent, since `0`
+would tell LiveKit that it has no time and a negative number is not a deadline, and the wait lasts as long as
+the HTTP client lets it. `performRpc()` never sends the header either, because the server works out how long to
+wait from `responseTimeoutMs`.
+
+### With an HTTP client of your own
+
+A client you pass in is left exactly as you made it, so its timeout is yours to set. **PSR-18 defines no
+per-request timeout at all**, which leaves this package no way to ask for one, and a client with none
+configured can hang indefinitely:
 
 ```php
 use GuzzleHttp\Client;
@@ -294,39 +324,31 @@ $livekit = new LiveKit\LiveKitAPI(
 );
 ```
 
-If you let `php-http/discovery` find a client for you (the default when you don't pass `httpClient`), it
-uses that client's own defaults, which may have no timeout either — pass an explicit client whenever you
-need a bounded worst case.
+Turn redirects off as well if it is Symfony's, with `HttpClient::create(['max_redirects' => 0])`. Left alone it
+follows a redirect and sends the body of the request along on a 307 or a 308, with whatever SIP password or
+storage secret is in it. It keeps the token back. The Symfony client this package finds for itself is set that
+way already, and Guzzle follows none here.
 
-> [!IMPORTANT]
-> **Whatever bound you set is per attempt, not per call.** On a LiveKit Cloud host `failover` is on by
-> default, so a retryable failure is replayed against other regions up to three times and each attempt
-> starts your timeout again. The same failing call, measured against a live Cloud project:
->
-> | | wall clock |
-> |---|---|
-> | `failover: false`, `requestTimeout: 10` | **7.8 s** |
-> | default failover, `requestTimeout: 10` | **177 s** |
-> | default failover, `requestTimeout: 30` | **182 s** |
->
-> Note which knob did nothing. Tripling `requestTimeout` moved the total by three percent, because it
-> bounds the work on the server and nothing else — the time is spent in the retries, against regions slower
-> to give up than the one first asked. If bounded latency matters more to you than surviving a bad region, as
-> it does on a request serving a web page, set `new ClientOptions(failover: false)` and handle the failure
-> yourself.
+Without a timeout there, `requestTimeout` bounds the work on the server and nothing else. The same failing
+call, measured against a live Cloud project with a client that had none:
 
-A `requestTimeout` of zero or less sends no header at all, leaving the server to apply its own default:
-`0` would otherwise tell it that it has no time, and a negative number is not a deadline. `performRpc()`
-never sends it either, because the server works out how long to wait from `responseTimeoutMs`.
+| | wall clock |
+|---|---|
+| `failover: false`, `requestTimeout: 10` | **7.8 s** |
+| default failover, `requestTimeout: 10` | **177 s** |
+| default failover, `requestTimeout: 30` | **182 s** |
+
+Tripling it moved the total by three percent, because the time was spent in the retries, against regions
+slower to give up than the one first asked.
 
 > [!WARNING]
-> An application that dials with `waitUntilAnswered` must give its HTTP client a socket timeout longer
-> than `SipClient::dialRequestTimeout()`. That call has to stay open while the callee's phone rings, and
-> its floor is the ringing timeout plus a margin (32 seconds for the defaults) — a client-side timeout
-> shorter than that aborts the request while the phone is still ringing, before LiveKit's own deadline
-> ever has a chance to fire. The same goes for `performRpc()`, which stays open until the participant
-> replies or the server stops waiting: your `responseTimeoutMs` plus a few seconds for the round trip, or
-> between 12 and 22 seconds when you pass none, depending on the server's version.
+> That one timeout has to suit every call you make. An application that dials with `waitUntilAnswered` must
+> give its HTTP client one longer than `SipClient::dialRequestTimeout()`. That call has to stay open while
+> the callee's phone rings, and its floor is the ringing timeout plus a margin (32 seconds for the defaults)
+> — a client-side timeout shorter than that aborts the request while the phone is still ringing, before
+> LiveKit's own deadline ever has a chance to fire. The same goes for `performRpc()`, which stays open until
+> the participant replies or the server stops waiting: your `responseTimeoutMs` plus a few seconds for the
+> round trip, or between 12 and 22 seconds when you pass none, depending on the server's version.
 
 ## Rooms and participants
 
@@ -626,7 +648,7 @@ participant being transferred. The older `playDialtone` still works and means th
 
 > [!NOTE]
 > `waitUntilAnswered` holds the request open while the phone rings, so the SDK raises this call's request
-> timeout to the ring window plus a margin. Your HTTP client needs a socket timeout longer than that. See
+> timeout to the ring window plus a margin. An HTTP client you pass in needs a timeout longer than that. See
 > [Timeouts](#timeouts).
 
 ### Sensitive input
@@ -737,7 +759,7 @@ $livekit->connector->disconnectWhatsAppCall($callIdFromTheDial, 'META_API_KEY');
 > [!NOTE]
 > `waitUntilAnswered` holds the request open while the call rings, so — exactly as with
 > `SipClient::createSipParticipant()` — the SDK raises the request timeout to the ring window plus a
-> margin, and your HTTP client needs a socket timeout longer than that. See [Timeouts](#timeouts).
+> margin, and an HTTP client you pass in needs a timeout longer than that. See [Timeouts](#timeouts).
 
 ## Region failover
 

@@ -9,10 +9,12 @@ protobuf code is maintained, and what to check before cutting a release.
 composer update
 ```
 
-This installs both runtime and development dependencies, including `guzzlehttp/guzzle` and
-`nyholm/psr7`, which the dev environment uses as its PSR-18/PSR-17 implementation. `update` rather than
-`install`: `composer.lock` is not committed — a library resolves against its consumer's tree, not its own
-— so `install` would tell you it is updating instead.
+This installs both runtime and development dependencies. Two of those are PSR-18 clients, `guzzlehttp/guzzle`
+and `symfony/http-client`, because this package sets a time limit on either and each is told in its own way.
+With both installed `php-http/discovery` picks Symfony's, so that is what the mock-server and integration
+suites use here; CI runs the first of them with each client alone. `update` rather than `install`:
+`composer.lock` is not committed — a library resolves against its consumer's tree, not its own — so `install`
+would tell you it is updating instead.
 
 The PHP floor is 8.4. PHP 8.3 left active support at the end of 2025 and keeps only security fixes; a
 package starting out now is better off not carrying it, and this is the one moment where setting the floor
@@ -71,7 +73,7 @@ The namespace is the deciding question, and it follows from who governs the clas
 
 | | governed by | namespace root | contents |
 |---|---|---|---|
-| `src/` (excluding `Proto/`) | this package | `LiveKit\` | 73 hand-written files, plus `ProtocolVersion.php` |
+| `src/` (excluding `Proto/`) | this package | `LiveKit\` | 75 hand-written files, plus `ProtocolVersion.php` |
 | `src/Proto/` | `livekit/protocol`'s `.proto` files | `LiveKit\` | nothing but protoc's output |
 | `metadata/` | the protobuf runtime | `GPBMetadata\` | descriptors, one per `.proto` |
 
@@ -161,6 +163,10 @@ trip to a real Twirp server, and it is what proves three things a unit test cann
   fall behind.
 - **A real Twirp error envelope maps onto our exception types**, including the SIP-specific
   `sip_status_code` metadata that only a dialing failure produces.
+
+It is also where a server that does not answer is waited for with a real clock. `TimeLimitTest` takes seventeen
+seconds, nearly all the time the suite needs; leave it out with `--exclude-filter TimeLimitTest` while you work on
+something else.
 
 Run it locally with Docker:
 

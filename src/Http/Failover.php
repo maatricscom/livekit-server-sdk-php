@@ -37,6 +37,13 @@ final class Failover
      */
     public const int MIN_TIMEOUT_SECONDS = 5;
 
+    /**
+     * How long the region list may take, the same two seconds the Node and Python SDKs give
+     * it. It is asked of the host that has just failed, while the call waits, and doing
+     * without it costs only the retry.
+     */
+    public const int DISCOVERY_TIMEOUT_SECONDS = 2;
+
     /** The only domain suffix whose hosts may receive a replayed request. */
     public const string CLOUD_SUFFIX = '.livekit.cloud';
 

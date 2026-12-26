@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace LiveKit\Tests\MockServer\Support;
 
-use Psr\Http\Client\ClientInterface;
+use LiveKit\Http\TimeLimitedClient;
 use Psr\Http\Message\RequestInterface;
 use Psr\Http\Message\ResponseInterface;
 
@@ -17,8 +17,12 @@ use Psr\Http\Message\ResponseInterface;
  * reads its own copy to decide whether to fail. Decorating the PSR-18 client is
  * how we get that: the SDK performs all of its HTTP through the client it is
  * handed, so there is nothing to thread through ClientOptions.
+ *
+ * It takes a time limit and passes it on, as the client underneath does, so the SDK
+ * treats it as the one it found itself, and this suite sends its requests the way an
+ * application that passes in no client does.
  */
-final class DirectiveHttpClient implements ClientInterface
+final class DirectiveHttpClient implements TimeLimitedClient
 {
     /** @var list<RequestInterface> */
     private array $requests = [];
@@ -33,14 +37,32 @@ final class DirectiveHttpClient implements ClientInterface
      */
     private array $responses = [];
 
+    private int $unlimited = 0;
+
     /** @param array<string, mixed> $directives sent as X-Lk-Mock; omitted entirely when empty */
     public function __construct(
-        private readonly ClientInterface $inner,
+        private readonly TimeLimitedClient $inner,
         private readonly array $directives = [],
     ) {
     }
 
     public function sendRequest(RequestInterface $request): ResponseInterface
+    {
+        ++$this->unlimited;
+
+        return $this->record($request, $this->inner->sendRequest(...));
+    }
+
+    public function sendWithin(RequestInterface $request, int $seconds): ResponseInterface
+    {
+        return $this->record(
+            $request,
+            fn (RequestInterface $request): ResponseInterface => $this->inner->sendWithin($request, $seconds),
+        );
+    }
+
+    /** @param \Closure(RequestInterface): ResponseInterface $send */
+    private function record(RequestInterface $request, \Closure $send): ResponseInterface
     {
         if ($this->directives !== []) {
             $request = $request->withHeader('X-Lk-Mock', json_encode($this->directives, JSON_THROW_ON_ERROR));
@@ -49,7 +71,7 @@ final class DirectiveHttpClient implements ClientInterface
         $this->requests[] = $request;
 
         try {
-            $response = $this->inner->sendRequest($request);
+            $response = $send($request);
         } catch (\Throwable $e) {
             $this->responses[] = null;
 
@@ -108,5 +130,11 @@ final class DirectiveHttpClient implements ClientInterface
     public function attempts(): int
     {
         return count($this->requests);
+    }
+
+    /** How many of them were sent with no limit on how long to wait for the answer. */
+    public function unlimitedAttempts(): int
+    {
+        return $this->unlimited;
     }
 }

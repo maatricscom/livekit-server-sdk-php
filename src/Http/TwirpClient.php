@@ -38,6 +38,19 @@ final readonly class TwirpClient
 
     public const string USER_AGENT_PREFIX = 'livekit-server-sdk-php/';
 
+    /**
+     * How much longer than LiveKit's deadline a request is waited for. That deadline starts
+     * when the request arrives, and what LiveKit says when it is over still has to travel
+     * back. It is worth waiting for: a SIP status, or an error that says what went wrong.
+     */
+    public const int ANSWER_MARGIN_SECONDS = 2;
+
+    /**
+     * A longer timeout is waited for as if it were this, a day. No request stays open for one,
+     * and PHP_INT_MAX, for somebody who means forever, is more than an HTTP client can count.
+     */
+    private const int LONGEST_TIMEOUT_SECONDS = 86_400;
+
     /** Origin-rooted, never relative to the configured host's path. */
     private const string REGIONS_PATH = '/settings/regions';
 
@@ -89,6 +102,10 @@ final readonly class TwirpClient
      *                                          reported that it failed.
      * @param bool            $replayUnanswered Whether it may when no answer came back from LiveKit.
      *                                          False for a call that rings a telephone.
+     * @param int|null        $waitSeconds      How long to wait for the answer to a call that gives
+     *                                          LiveKit no deadline; null is for as long as it takes.
+     *                                          With a deadline, the wait ends a little after that.
+     *                                          Either way it takes a TimeLimitedClient to end it.
      *
      * @return T
      */
@@ -101,6 +118,7 @@ final readonly class TwirpClient
         ?int $timeoutSeconds = null,
         bool $replayable = true,
         bool $replayUnanswered = true,
+        ?int $waitSeconds = null,
     ): Message {
         $path = sprintf('%s/livekit.%s/%s', $this->options->prefix, $service, $method);
 
@@ -109,6 +127,9 @@ final readonly class TwirpClient
             : $request->serializeToString();
 
         $timeout = $timeoutSeconds ?? $this->options->requestTimeout;
+        $limit = $timeout > 0
+            ? min($timeout, self::LONGEST_TIMEOUT_SECONDS) + self::ANSWER_MARGIN_SECONDS
+            : $waitSeconds;
 
         // One id for the whole call, reused by every attempt. A retry is the same
         // request sent again, so regenerating the id here would present it to the
@@ -150,11 +171,22 @@ final readonly class TwirpClient
             $httpRequest = $this->buildRequest($uri, $body, $jwtHeader, $requestId, $timeout);
 
             $response = null;
+            $responseBody = '';
             $transportError = null;
 
             try {
-                $response = $this->httpClient->sendRequest($httpRequest);
+                $response = $this->send($httpRequest, $limit);
             } catch (ClientExceptionInterface $e) {
+                $transportError = $e;
+            }
+
+            // A client may return at the headers and fetch the body while it is read, as
+            // Symfony's does. So the connection can break here, or the time run out, and
+            // that is no different from its happening a moment earlier.
+            try {
+                $responseBody = $response === null ? '' : self::read($response);
+            } catch (\RuntimeException $e) {
+                $response = null;
                 $transportError = $e;
             }
 
@@ -164,7 +196,7 @@ final readonly class TwirpClient
                 $status = $response->getStatusCode();
 
                 if ($status >= 200 && $status < 300) {
-                    return $this->decode($response, $responseClass, $uri);
+                    return $this->decode($response, $responseBody, $responseClass, $uri);
                 }
 
                 // A region pin is a redirect, not a failure: the project is pinned
@@ -196,7 +228,7 @@ final readonly class TwirpClient
                     }
                 }
 
-                $error = self::errorFromResponse($response);
+                $error = self::errorFromResponse($response, $responseBody);
             }
 
             // A transport error or a 5xx may be this region's problem; a 4xx is the
@@ -237,7 +269,7 @@ final readonly class TwirpClient
                     throw $error;
                 }
 
-                /** @var ClientExceptionInterface $transportError */
+                /** @var ClientExceptionInterface|\RuntimeException $transportError */
                 throw new TwirpException(
                     sprintf('The request to %s failed: %s', $uri, $transportError->getMessage()),
                     TwirpErrorCode::UNAVAILABLE,
@@ -283,15 +315,60 @@ final readonly class TwirpClient
     }
 
     /**
+     * Sends one request and stops waiting after $limit seconds, on a client that can be told
+     * to. One the application passed in cannot, and has the timeout it was given.
+     */
+    private function send(#[\SensitiveParameter] RequestInterface $request, ?int $limit): ResponseInterface
+    {
+        return $limit !== null && $this->httpClient instanceof TimeLimitedClient
+            ? $this->httpClient->sendWithin($request, $limit)
+            : $this->httpClient->sendRequest($request);
+    }
+
+    /**
+     * The whole body of an answer, or a RuntimeException.
+     *
+     * Not a cast to string, which PSR-7 does not let throw. When a body breaks off, some
+     * implementations return the part that arrived and only have PHP raise a warning, and
+     * half a list decodes into a list with nothing to show that it is half of one.
+     */
+    private static function read(ResponseInterface $response): string
+    {
+        $body = $response->getBody();
+
+        set_error_handler(
+            static function (int $severity, string $message): never {
+                throw new \RuntimeException($message);
+            },
+            // What a failing read raises: PHP a notice or a warning, Symfony a warning of its
+            // own. A deprecation is not a failing read.
+            E_NOTICE | E_WARNING | E_USER_WARNING,
+        );
+
+        try {
+            if ($body->isSeekable()) {
+                $body->rewind();
+            }
+
+            return $body->getContents();
+        } finally {
+            restore_error_handler();
+        }
+    }
+
+    /**
      * @template T of Message
      *
      * @param class-string<T> $responseClass
      *
      * @return T
      */
-    private function decode(ResponseInterface $response, string $responseClass, string $uri): Message
-    {
-        $responseBody = (string) $response->getBody();
+    private function decode(
+        ResponseInterface $response,
+        string $responseBody,
+        string $responseClass,
+        string $uri,
+    ): Message {
         $message = new $responseClass();
         $expected = $this->options->wireFormat->contentType();
 
@@ -387,13 +464,15 @@ final readonly class TwirpClient
             // Only the headers that identify the caller are forwarded. Content-Type
             // and Accept describe the Twirp body and would be wrong here; this
             // endpoint is plain JSON.
-            $response = $this->httpClient->sendRequest(
+            $response = $this->send(
                 $this->requestFactory->createRequest('GET', $origin . self::REGIONS_PATH)
                     ->withHeader('Authorization', $jwtHeader)
                     ->withHeader('User-Agent', self::userAgent())
                     ->withHeader(self::REQUEST_ID_HEADER, $requestId)
-                    ->withHeader('Accept', 'application/json')
+                    ->withHeader('Accept', 'application/json'),
+                Failover::DISCOVERY_TIMEOUT_SECONDS,
             );
+            $body = self::read($response);
         } catch (\Throwable) {
             // Deliberately broader than ClientExceptionInterface. Discovery runs only
             // after a request has already failed, and its single job is to produce
@@ -406,7 +485,7 @@ final readonly class TwirpClient
             return [];
         }
 
-        $urls = self::regionUrls((string) $response->getBody());
+        $urls = self::regionUrls($body);
 
         $this->regionCache->put($hostKey, $urls, Failover::parseMaxAge($response->getHeaderLine('Cache-Control')));
 
@@ -476,7 +555,7 @@ final readonly class TwirpClient
      * place that parses the envelope, so this is where the decision belongs — and
      * a caller can never accidentally ask for the wrong class.
      */
-    private static function errorFromResponse(ResponseInterface $response): TwirpException
+    private static function errorFromResponse(ResponseInterface $response, string $responseBody): TwirpException
     {
         $status = $response->getStatusCode();
 
@@ -484,7 +563,7 @@ final readonly class TwirpClient
         // -- so where it points is the useful part, not the body.
         $location = $status >= 300 && $status <= 399 ? $response->getHeaderLine('Location') : null;
 
-        $exception = TwirpException::fromResponse($status, (string) $response->getBody(), $location);
+        $exception = TwirpException::fromResponse($status, $responseBody, $location);
         $meta = $exception->getMeta();
 
         if (isset($meta['sip_status_code']) || isset($meta['sip_status'])) {
