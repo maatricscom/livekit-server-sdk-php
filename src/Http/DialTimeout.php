@@ -30,6 +30,19 @@ final class DialTimeout
     public const int RINGING_TIMEOUT_MARGIN_SECONDS = 2;
 
     /**
+     * The ring window, in seconds, to send with a call that waits on an answer.
+     *
+     * LiveKit's SIP service takes a window of zero or less for one that was not set and
+     * rings for a default of its own, so it counts as not set here as well.
+     */
+    public static function ringWindow(?int $ringingTimeout): int
+    {
+        return $ringingTimeout !== null && $ringingTimeout > 0
+            ? $ringingTimeout
+            : self::DEFAULT_RINGING_TIMEOUT_SECONDS;
+    }
+
+    /**
      * The request timeout, in seconds, for a call that waits on an answer.
      *
      * The floor is the ring window plus a margin. A longer caller-supplied timeout
@@ -38,11 +51,7 @@ final class DialTimeout
      */
     public static function requestTimeout(?int $timeout, ?int $ringingTimeout): int
     {
-        // A ring window is a duration; a negative one is a caller mistake, and
-        // passing it through would produce a negative request timeout that says
-        // something false to the server. Treated as "no wait" instead.
-        $ring = max(0, $ringingTimeout ?? self::DEFAULT_RINGING_TIMEOUT_SECONDS);
-        $floor = $ring + self::RINGING_TIMEOUT_MARGIN_SECONDS;
+        $floor = self::ringWindow($ringingTimeout) + self::RINGING_TIMEOUT_MARGIN_SECONDS;
 
         return max($timeout ?? $floor, $floor);
     }

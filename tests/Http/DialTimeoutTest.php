@@ -7,6 +7,7 @@ namespace LiveKit\Tests\Http;
 use LiveKit\Http\DialTimeout;
 use LiveKit\Tests\Support\TestCase;
 use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\Attributes\TestWith;
 
 /**
  * The request timeout for calls that wait on a ringing phone.
@@ -28,7 +29,7 @@ final class DialTimeoutTest extends TestCase
     public function test_the_floor_follows_an_explicit_ring_window(): void
     {
         self::assertSame(62, DialTimeout::requestTimeout(null, 60));
-        self::assertSame(DialTimeout::RINGING_TIMEOUT_MARGIN_SECONDS, DialTimeout::requestTimeout(null, 0));
+        self::assertSame(3, DialTimeout::requestTimeout(null, 1));
     }
 
     public function test_a_longer_caller_timeout_is_honoured(): void
@@ -62,8 +63,24 @@ final class DialTimeoutTest extends TestCase
         self::assertGreaterThan(0, DialTimeout::requestTimeout($timeout, $ringingTimeout));
     }
 
-    public function test_a_negative_ring_window_is_treated_as_no_wait(): void
+    /**
+     * LiveKit rings for its own default when the window is zero or less. Taken for "no
+     * wait", it left the request two seconds, and LiveKit drops the call with the request.
+     */
+    #[TestWith([0])]
+    #[TestWith([-5])]
+    public function test_a_ring_window_of_zero_or_less_counts_as_not_set(int $ringingTimeout): void
     {
-        self::assertSame(DialTimeout::RINGING_TIMEOUT_MARGIN_SECONDS, DialTimeout::requestTimeout(null, -5));
+        self::assertSame(DialTimeout::DEFAULT_RINGING_TIMEOUT_SECONDS, DialTimeout::ringWindow($ringingTimeout));
+        self::assertSame(self::FLOOR, DialTimeout::requestTimeout(null, $ringingTimeout));
+        self::assertSame(self::FLOOR, DialTimeout::requestTimeout(5, $ringingTimeout));
+        self::assertSame(120, DialTimeout::requestTimeout(120, $ringingTimeout));
+    }
+
+    public function test_a_ring_window_that_is_set_is_sent_as_it_is(): void
+    {
+        self::assertSame(1, DialTimeout::ringWindow(1));
+        self::assertSame(60, DialTimeout::ringWindow(60));
+        self::assertSame(DialTimeout::DEFAULT_RINGING_TIMEOUT_SECONDS, DialTimeout::ringWindow(null));
     }
 }

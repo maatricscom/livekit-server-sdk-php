@@ -34,6 +34,11 @@ to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   `createSipParticipant()` still goes to another region, because LiveKit reports one for a dial only before
   dialling. For the other three it can follow a transfer the provider accepted or a method that ran and
   threw. A region pin is still followed by all of them.
+- A `ringingTimeout` of zero or less no longer ends a call after two seconds. LiveKit's SIP service reads it
+  as not set and rings for a default of its own, while this package read it as "no wait" and gave the request
+  two seconds. That dropped a call that was still ringing, and reported an error for a transfer that could
+  still go through. It counts as not set now, in every `transferSipParticipant()` and, with
+  `waitUntilAnswered`, in `createSipParticipant()` and `acceptWhatsAppCall()`.
 - The `User-Agent` names the release it comes from. Every release until now called itself 0.1.0.
 - `RoomCompositeOptions::$audioMixing` and a preset in `$encodingOptions` are checked like every other enum.
   A value LiveKit does not define used to be sent; it is a `ConfigurationException` now, on all four egress

@@ -772,7 +772,7 @@ final class SipClient extends ServiceBase implements SipClientInterface
         $requestTimeout = $options->timeout;
 
         if ($options->waitUntilAnswered === true) {
-            $ringingTimeout ??= self::DEFAULT_RINGING_TIMEOUT_SECONDS;
+            $ringingTimeout = DialTimeout::ringWindow($ringingTimeout);
             $requestTimeout = self::dialRequestTimeout($options->timeout, $ringingTimeout);
         }
 
@@ -880,7 +880,7 @@ final class SipClient extends ServiceBase implements SipClientInterface
 
         // A transfer always dials and waits, so the ring window is always pinned and the
         // request timeout always derived from it.
-        $ringingTimeout = $options->ringingTimeout ?? self::DEFAULT_RINGING_TIMEOUT_SECONDS;
+        $ringingTimeout = DialTimeout::ringWindow($options->ringingTimeout);
         $requestTimeout = self::dialRequestTimeout($options->timeout, $ringingTimeout);
 
         $request = new TransferSIPParticipantRequest();
