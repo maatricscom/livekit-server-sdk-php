@@ -121,15 +121,14 @@ final class ServiceMethodSweepIntegrationTest extends IntegrationTestCase
     }
 
     /**
-     * performRpc is the one room RPC whose failure is not an error.
+     * The README tells a caller what to expect when nobody is there to answer, so this
+     * holds it to what a deployment does.
      *
-     * PerformRpcResponse carries a payload and nothing else -- the proto has no
-     * error field -- and a call aimed at an identity that is not in the room comes
-     * back successful and empty, in about a tenth of a second, ignoring the
-     * response timeout. This test exists so that stops being folklore: an empty
-     * payload does not mean the client answered with nothing.
+     * That has changed once. In September 2026 LiveKit Cloud answered such a call with
+     * success and an empty payload, and PerformRpcResponse has no error field to tell that
+     * from a client that replied with nothing. By December it said not_found.
      */
-    public function test_perform_rpc_to_an_absent_identity_succeeds_with_an_empty_payload(): void
+    public function test_perform_rpc_to_an_absent_identity_is_not_found(): void
     {
         $room = $this->scratchName('rpc');
 
@@ -137,12 +136,18 @@ final class ServiceMethodSweepIntegrationTest extends IntegrationTestCase
             body: function () use ($room): void {
                 $this->livekit->room->createRoom(new CreateRoomOptions(name: $room, emptyTimeout: 30));
 
-                $response = $this->skipIfUnavailable(
-                    fn (): mixed => $this->livekit->room->performRpc($room, $this->scratchName('absent'), 'sweep.ping', '{}', 2000),
-                    'performRpc',
-                );
+                try {
+                    $this->skipIfUnavailable(
+                        fn (): mixed => $this->livekit->room->performRpc($room, $this->scratchName('absent'), 'sweep.ping', '{}', 2000),
+                        'performRpc',
+                    );
+                } catch (TwirpException $e) {
+                    self::assertSame(TwirpErrorCode::NOT_FOUND, $e->getTwirpCode(), $e->getMessage());
 
-                self::assertSame('', $response->getPayload(), 'an absent destination answers empty rather than raising');
+                    return;
+                }
+
+                self::fail('an absent identity answered, where LiveKit Cloud says not_found');
             },
             cleanup: fn () => $this->livekit->room->deleteRoom($room),
             describe: sprintf('room "%s"', $room),
