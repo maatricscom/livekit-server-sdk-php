@@ -66,6 +66,9 @@ use PHPUnit\Framework\Attributes\DataProvider;
  * that, by asserting on values the server could only send back if it had parsed
  * them.
  *
+ * And that no call **waits forever**. Which limit each one has is asserted where the
+ * limits are made; here it is only that there is one, for every call there is.
+ *
  * Responses are not asserted in detail on purpose: the mock echoes and
  * fabricates, so its payloads say nothing about what a real deployment returns.
  */
@@ -251,6 +254,11 @@ final class RpcSweepTest extends MockServerTestCase
         }
 
         self::assertSame(1, $this->http->attempts(), 'Expected exactly one HTTP request.');
+        self::assertSame(
+            0,
+            $this->http->unlimitedAttempts(),
+            'This waits forever for a server that does not answer. A call that sends no deadline has to say how long.'
+        );
         self::assertSame(
             $format->contentType(),
             $this->http->requests()[0]->getHeaderLine('Content-Type'),

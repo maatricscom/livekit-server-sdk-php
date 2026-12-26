@@ -145,6 +145,7 @@ abstract class ServiceBase
         ?int $timeoutSeconds = null,
         bool $replayable = true,
         bool $replayUnanswered = true,
+        ?int $waitSeconds = null,
     ): Message {
         return $this->transport->request(
             $service,
@@ -155,6 +156,7 @@ abstract class ServiceBase
             $timeoutSeconds,
             $replayable,
             $replayUnanswered,
+            $waitSeconds,
         );
     }
 

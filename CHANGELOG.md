@@ -7,7 +7,8 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]: 0.4.0
 
-**Breaking for implementors of `SipClientInterface`**, which gains three methods. Nothing changes for callers.
+**Breaking for implementors of `SipClientInterface`**, which gains three methods. For callers one thing changes,
+and only without an HTTP client of their own: a call to a server that does not answer now ends. See *Changed*.
 
 The generated classes now come from `livekit/protocol` **v1.56.0**, up from v1.52.0. No class, method or field
 was removed, and no call in this package changed. One generated constant has a new value,
@@ -37,12 +38,28 @@ was removed, and no call in this package changed. One generated constant has a n
 
 ### Changed
 
+- A server that never answers no longer holds the process. When you pass in no HTTP client, the one this package
+  finds, Guzzle's or Symfony's, gives up on each request two seconds after LiveKit should have answered: 12
+  seconds by default, or your `requestTimeout` and two. The call throws a `TwirpException` with the code
+  `unavailable`, and failover treats it like any other transport error. Guzzle used to wait for as long as the
+  connection stayed open. Calls that are meant to take long get longer: one that waits for a phone has the
+  ringing timeout and four seconds, and `performRpc()` has `responseTimeoutMs` and fifteen, or 30 seconds when
+  you pass none. A client you pass in is not touched, and `requestTimeout: 0` turns the limit off.
+- On the same clients, the list of regions that is asked for after a failure gets two seconds, as in LiveKit's
+  Node and Python SDKs.
 - A webhook about a cancelled agent job says `JobStatus::JS_CANCELLED`. The older classes did not know that
   status and read it as `JS_PENDING`, a job still waiting to start.
 - `playDialtone` is deprecated upstream in favour of `dialtone`. It still works. What is new is the silenced
   `E_USER_DEPRECATED` its generated setter raises, which an error handler that logs those will show.
 - `AgentGrant::$databaseAdmin` was removed upstream in v1.54.1, so a LiveKit from then on ignores it. The
   option stays for one that is older.
+
+### Fixed
+
+- With Symfony's client, an answer that broke off after its headers came out as a plain `RuntimeException`, past
+  a `catch (LiveKitException)` and past failover. With Diactoros or Slim for PSR-7 it was worse: the part that had
+  arrived was taken for the whole, so a list could come back short with nothing to show for it. Both are a
+  `TwirpException` now, and failover handles them.
 
 ## [Unreleased]
 

@@ -18,9 +18,11 @@ final readonly class ClientOptions
 {
     /**
      * @param int         $requestTimeout Seconds. Sent as the X-Twirp-Timeout-Ms header, which LiveKit's
-     *                                    server takes as the deadline for the request. It says nothing
-     *                                    to the HTTP client -- PSR-18 has no per-request timeout -- so
-     *                                    configure your own for an actual client-side deadline.
+     *                                    server takes as the deadline for the request. The HTTP client
+     *                                    this package finds for itself gives up a little after that, in
+     *                                    case nothing answers. One you pass in does not: PSR-18 has no
+     *                                    per-request timeout, so configure it with one of its own. Zero
+     *                                    or less means neither. See the "Timeouts" section of README.md.
      * @param string      $prefix         Twirp path prefix; LiveKit uses '/twirp'.
      * @param string|null $token          A pre-signed token used verbatim instead of minting one per
      *                                    call. Lets the SDK run without a secret. LIVEKIT_TOKEN is the

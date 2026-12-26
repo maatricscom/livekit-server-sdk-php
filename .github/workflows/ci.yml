@@ -38,11 +38,14 @@ jobs:
           extensions: json, mbstring, bcmath
           coverage: none
 
+      # Both are development dependencies. Each cell drops the other one, so that
+      # discovery has a single client to find and nothing can rely on having both.
       - name: Select PSR-18 implementation
         run: |
           if [ "${{ matrix.psr18 }}" = "symfony" ]; then
             composer remove --dev --no-update guzzlehttp/guzzle guzzlehttp/psr7
-            composer require --dev --no-update symfony/http-client:^7.1 nyholm/psr7:^1.8.2
+          else
+            composer remove --dev --no-update symfony/http-client
           fi
 
       - name: Install dependencies
@@ -122,7 +125,8 @@ jobs:
         run: |
           if [ "${{ matrix.psr18 }}" = "symfony" ]; then
             composer remove --dev --no-update guzzlehttp/guzzle guzzlehttp/psr7
-            composer require --dev --no-update symfony/http-client:^7.1 nyholm/psr7:^1.8.2
+          else
+            composer remove --dev --no-update symfony/http-client
           fi
 
       - name: Install dependencies
@@ -192,6 +196,10 @@ jobs:
           php-version: '8.4'
           extensions: json, mbstring, bcmath
           coverage: none
+
+      # This suite runs on Guzzle. With both clients installed, discovery would pick
+      # Symfony's, and the change would go unnoticed.
+      - run: composer remove --dev --no-update symfony/http-client
 
       # composer.lock is not committed -- a library resolves against its consumer's
       # tree, not ours -- so `install` would print that it is updating instead.

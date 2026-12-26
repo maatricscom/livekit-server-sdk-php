@@ -154,7 +154,7 @@ final class ReadmeCodeBlocksTest extends TestCase
         $absent = [];
 
         foreach (self::OPTIONAL_PACKAGES as $prefix => $sentinel) {
-            if (! class_exists($sentinel) && ! interface_exists($sentinel)) {
+            if (! class_exists($sentinel)) {
                 $absent[] = $prefix;
             }
         }

@@ -65,9 +65,15 @@ under two class names, which is a fatal redeclaration. `src/ProtocolVersion.php`
 `src/` on purpose: the script writes it, not `protoc`, so it is formatted and analysed like hand-written
 code.
 
-**`TwirpClient` is the only component that performs I/O** — the only file in `src/` that calls
-`sendRequest()`. Every service client depends on it through one narrow method, which is what makes them
-unit-testable against a mock PSR-18 client.
+**`TwirpClient` is the only component that performs I/O.** Every service client depends on it through one
+narrow method, which is what makes them unit-testable against a mock PSR-18 client. The one other file in
+`src/` that sends anything is `DiscoveredClient`, which passes `TwirpClient`'s requests on.
+
+**A discovered HTTP client has a time limit, an injected one is never touched.** `HttpClientResolver` wraps
+what discovery found in `DiscoveredClient`, and `TwirpClient` gives it a limit per request: the deadline sent
+to LiveKit plus two seconds. Never put one on the client as a whole — a call that waits for a phone to be
+answered outlasts any limit that suits the rest. A call that sends no deadline, as `performRpc()` does, has to
+pass `waitSeconds`, or it waits forever; `RpcSweepTest` fails for one that does not.
 
 **Every client method mints its own token with its own grant.** `ServiceBase::authHeader(VideoGrant,
 ?SIPGrant)` is called per RPC, not per client, because LiveKit's permission table is per RPC and some of

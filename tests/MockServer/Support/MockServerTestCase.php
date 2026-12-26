@@ -6,6 +6,7 @@ namespace LiveKit\Tests\MockServer\Support;
 
 use LiveKit\Http\HttpClientResolver;
 use LiveKit\Http\RegionCache;
+use LiveKit\Http\TimeLimitedClient;
 use LiveKit\LiveKitAPI;
 use LiveKit\Options\ClientOptions;
 use PHPUnit\Framework\TestCase;
@@ -55,12 +56,16 @@ abstract class MockServerTestCase extends TestCase
      * Builds an API bound to the mock, optionally with X-Lk-Mock directives.
      *
      * @param array<string, mixed> $mock directives from cmd/test-server/README.md
+     * @param string|null          $host the primary, when it is not the mock's own
      */
-    protected function api(array $mock = [], ?ClientOptions $options = null): LiveKitAPI
+    protected function api(array $mock = [], ?ClientOptions $options = null, ?string $host = null): LiveKitAPI
     {
-        $this->http = new DirectiveHttpClient(HttpClientResolver::client(null), $mock);
+        $found = HttpClientResolver::client(null);
+        self::assertInstanceOf(TimeLimitedClient::class, $found);
 
-        return new LiveKitAPI(self::baseUrl(), self::API_KEY, self::apiSecret(), $options, $this->http);
+        $this->http = new DirectiveHttpClient($found, $mock);
+
+        return new LiveKitAPI($host ?? self::baseUrl(), self::API_KEY, self::apiSecret(), $options, $this->http);
     }
 
     protected static function baseUrl(): string

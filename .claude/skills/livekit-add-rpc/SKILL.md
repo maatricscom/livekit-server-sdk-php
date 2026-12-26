@@ -33,6 +33,9 @@ missed. They are not obstacles; each one exists because something was once forgo
    for a list RPC, which is unwrapped to a plain array. If sending the call twice could
    ring a telephone twice, or do anything else twice, pass `replayable: false`, or
    `replayUnanswered: false` where LiveKit's own 5xx is known to mean nothing happened.
+   If the server works out its own deadline and must not be sent one, that is
+   `timeoutSeconds: 0`, and it needs `waitSeconds` beside it: nothing else ends the wait
+   when no answer comes.
 2. **The interface** in `LiveKit\Contracts`, with the same parameters, and
    `#[\Override]` on the client's method. `ClientInterfacesTest` fails while the two
    differ, and `ReadmeExamplesTest` checks the table in the README that lists them.
