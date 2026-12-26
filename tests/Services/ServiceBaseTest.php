@@ -8,6 +8,7 @@ use Google\Protobuf\Internal\Message;
 use LiveKit\Exceptions\ConfigurationException;
 use LiveKit\Grants\SIPGrant;
 use LiveKit\Grants\VideoGrant;
+use LiveKit\Http\RegionCache;
 use LiveKit\Options\ClientOptions;
 use LiveKit\Proto\CreateRoomRequest;
 use LiveKit\Proto\Room;
@@ -16,6 +17,7 @@ use LiveKit\Tests\Support\MockHttpClient;
 use LiveKit\Tests\Support\TestCase;
 use Nyholm\Psr7\Factory\Psr17Factory;
 use Nyholm\Psr7\Response;
+use Psr\Http\Client\ClientExceptionInterface;
 
 /**
  * A minimal concrete subclass that exposes the protected members for testing.
@@ -310,5 +312,23 @@ final class ServiceBaseTest extends TestCase
             'https://example.livekit.cloud/twirp/livekit.RoomService/CreateRoom',
             (string) $http->lastRequest()->getUri()
         );
+    }
+
+    /** Opting out of a replay is for the calls that ring a telephone, and has to be asked for. */
+    public function test_an_rpc_is_replayed_after_a_timeout_unless_it_says_otherwise(): void
+    {
+        RegionCache::shared()->clear();
+
+        $http = new MockHttpClient();
+        $http->pushException(
+            new class ('Operation timed out') extends \RuntimeException implements ClientExceptionInterface {}
+        );
+        $http->pushResponse(new Response(200, [], '{"regions":[{"url":"https://other.livekit.cloud"}]}'));
+        $http->pushResponse(new Response(200));
+
+        $this->probe($http, new ClientOptions(failoverBackoffMs: 0))
+            ->callRpc('RoomService', 'CreateRoom', new CreateRoomRequest(), Room::class, 'jwt');
+
+        self::assertSame('other.livekit.cloud', $http->lastRequest()->getUri()->getHost());
     }
 }

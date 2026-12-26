@@ -18,7 +18,7 @@ final readonly class TokenVerifier
 
     private string $apiSecret;
 
-    public function __construct(?string $apiKey = null, ?string $apiSecret = null)
+    public function __construct(?string $apiKey = null, #[\SensitiveParameter] ?string $apiSecret = null)
     {
         $apiKey ??= self::env('LIVEKIT_API_KEY');
         $apiSecret ??= self::env('LIVEKIT_API_SECRET');
@@ -36,7 +36,7 @@ final readonly class TokenVerifier
      *
      * @return array<string, mixed>
      */
-    public function verify(string $token, int $clockToleranceSeconds = 60): array
+    public function verify(#[\SensitiveParameter] string $token, int $clockToleranceSeconds = 60): array
     {
         $previousLeeway = JWT::$leeway;
         JWT::$leeway = $clockToleranceSeconds;
@@ -59,6 +59,13 @@ final readonly class TokenVerifier
 
         /** @var array<string, mixed> $claims */
         $claims = json_decode(json_encode($decoded, JSON_THROW_ON_ERROR), true, 512, JSON_THROW_ON_ERROR);
+
+        // JWT::decode() checks an expiry that is there and says nothing about one that
+        // is not, which would leave such a token valid forever. LiveKit's server and
+        // its Node SDK both require the claim.
+        if (! isset($claims['exp'])) {
+            throw TokenVerificationException::missingExpiry();
+        }
 
         // Signature, expiry and not-before are all JWT::decode()'s job above, but it
         // has no notion of *whose* token this is meant to be -- that check is ours.

@@ -100,6 +100,29 @@ final class FailoverTest extends MockServerTestCase
         self::assertSame('1', $this->http->servingRegions()[2]);
     }
 
+    public function test_a_dropped_dial_is_not_replayed(): void
+    {
+        // The same dropped connection, on a call that rings a telephone. The server closed
+        // it without saying whether it had dialled.
+        try {
+            $this->failoverApi(['failRegions' => [0], 'failMode' => 'drop'])
+                ->sip->createSipParticipant('ST_outbound', '+15105550123', 'dropped-room');
+            self::fail('Expected the call to throw.');
+        } catch (TwirpException) {
+        }
+
+        self::assertSame(1, $this->http->attempts());
+    }
+
+    public function test_a_dial_the_region_could_not_place_moves_on_to_the_next(): void
+    {
+        // Answered this time, and LiveKit answers a dial with a 5xx only before dialling.
+        $this->failoverApi(['failRegions' => [0]])
+            ->sip->createSipParticipant('ST_outbound', '+15105550123', 'refused-room');
+
+        self::assertSame('1', $this->http->servingRegions()[2]);
+    }
+
     public function test_a_4xx_is_not_replayed(): void
     {
         try {

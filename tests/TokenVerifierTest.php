@@ -112,6 +112,25 @@ final class TokenVerifierTest extends TestCase
         new TokenVerifier(self::API_KEY, self::API_SECRET)->verify($jwt);
     }
 
+    /**
+     * The signature is ours, the issuer is right, and nothing says when it ends. JWT
+     * libraries check an expiry that is present and are silent about one that is not,
+     * so accepting this would make it valid forever. LiveKit's server refuses it.
+     */
+    public function test_rejects_a_token_that_never_expires(): void
+    {
+        $jwt = JWT::encode(
+            ['iss' => self::API_KEY, 'sub' => 'alice', 'video' => ['roomAdmin' => true, 'room' => 'my-room']],
+            self::API_SECRET,
+            'HS256'
+        );
+
+        $this->expectException(TokenVerificationException::class);
+        $this->expectExceptionMessageMatches('/\bexp\b/');
+
+        new TokenVerifier(self::API_KEY, self::API_SECRET)->verify($jwt);
+    }
+
     /** @return iterable<string, array{string}> */
     public static function tokensThatCannotBeAccepted(): iterable
     {

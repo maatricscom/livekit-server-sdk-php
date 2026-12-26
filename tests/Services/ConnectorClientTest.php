@@ -4,7 +4,9 @@ declare(strict_types=1);
 
 namespace LiveKit\Tests\Services;
 
+use LiveKit\Exceptions\TwirpException;
 use LiveKit\Http\DialTimeout;
+use LiveKit\Http\RegionCache;
 use LiveKit\Options\AcceptWhatsAppCallOptions;
 use LiveKit\Options\ConnectTwilioCallOptions;
 use LiveKit\Options\ConnectWhatsAppCallOptions;
@@ -24,7 +26,11 @@ use LiveKit\Proto\DisconnectWhatsAppCallResponse;
 use LiveKit\Proto\RoomAgentDispatch;
 use LiveKit\Proto\SessionDescription;
 use LiveKit\Services\ConnectorClient;
+use LiveKit\Tests\Support\MockHttpClient;
 use LiveKit\Tests\Support\TwirpTestCase;
+use Nyholm\Psr7\Response;
+use PHPUnit\Framework\Attributes\DataProvider;
+use Psr\Http\Client\ClientExceptionInterface;
 
 final class ConnectorClientTest extends TwirpTestCase
 {
@@ -110,6 +116,39 @@ final class ConnectorClientTest extends TwirpTestCase
         self::assertSame('', $sent->getDestinationCountry());
         self::assertNull($sent->getRingingTimeout(), 'An unset Duration must stay absent, not become zero.');
         self::assertCount(0, $sent->getAgents());
+    }
+
+    /** @return iterable<string, array{\Closure(MockHttpClient): mixed}> */
+    public static function dialFailures(): iterable
+    {
+        yield 'the request timed out' => [static fn (MockHttpClient $http): mixed => $http->pushException(
+            new class ('Operation timed out') extends \RuntimeException implements ClientExceptionInterface {}
+        )];
+        yield 'LiveKit reported a failure' => [static fn (MockHttpClient $http): mixed => $http->pushResponse(
+            new Response(500, [], '{"code":"internal","msg":"call failed"}')
+        )];
+    }
+
+    /**
+     * The same rule as SipClient's dialing calls: a retry would ring the phone again.
+     *
+     * @param \Closure(MockHttpClient): mixed $failure
+     */
+    #[DataProvider('dialFailures')]
+    public function testDialWhatsAppCallDoesNotRingTwice(\Closure $failure): void
+    {
+        RegionCache::shared()->clear();
+        $failure($this->http);
+        $this->http->pushResponse(new Response(200, [], '{"regions":[{"url":"https://other.livekit.cloud"}]}'));
+        $this->http->pushResponse($this->protoResponse(new DialWhatsAppCallResponse()));
+
+        try {
+            $this->client()->dialWhatsAppCall('PN_123', '+15551234567', 'meta-api-key', '23.0');
+            self::fail('expected TwirpException');
+        } catch (TwirpException) {
+        }
+
+        self::assertSame(1, $this->http->requestCount());
     }
 
     public function testAcceptWhatsAppCallSendsTheOfferFromMeta(): void

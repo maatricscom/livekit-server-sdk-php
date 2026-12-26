@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace LiveKit\Tests;
 
+use LiveKit\Http\TwirpClient;
 use LiveKit\Tests\Support\TestCase;
 
 /**
@@ -47,6 +48,28 @@ final class ToolingConfigTest extends TestCase
     }
 
     /**
+     * The release is named in CHANGELOG.md, by the tag, and in the User-Agent of every
+     * request, and only the last of those is code. 0.1.1, 0.2.0 and 0.3.0 all went out
+     * introducing themselves as 0.1.0, because nothing compared the two.
+     *
+     * An [Unreleased] section above the newest release is skipped: the constant names
+     * what was last released until the release commit moves both.
+     */
+    public function test_the_user_agent_names_the_newest_release_in_the_changelog(): void
+    {
+        $changelog = (string) file_get_contents(dirname(__DIR__) . '/CHANGELOG.md');
+
+        if (preg_match('/^## \[(\d+\.\d+\.\d+)\]/m', $changelog, $m) !== 1) {
+            self::fail('CHANGELOG.md names no release.');
+        }
+
+        self::assertSame($m[1], TwirpClient::VERSION, sprintf(
+            'CHANGELOG.md is at %s, so TwirpClient::VERSION has to say so too.',
+            $m[1]
+        ));
+    }
+
+    /**
      * ZzEnvLeakProbeTest asserts that no test leaked an environment variable, which
      * it can only do from last place. PHPUnit's default order is alphabetical and the
      * Zz prefix is what puts it there; any explicit executionOrder takes that away
@@ -68,9 +91,9 @@ final class ToolingConfigTest extends TestCase
      * The probe has to run last, and two things decide that: PHPUnit's execution
      * order, guarded above, and where the file sorts. PHPUnit discovers a
      * <directory> by relative path, so `Zz` is what puts it after everything --
-     * verified against `--list-tests`, which returns these 29 classes in exactly
-     * this order. A test file added under a path sorting after it would take the
-     * last slot and leave the probe checking a suite that had not finished.
+     * verified against `--list-tests`, which returns the classes in exactly this
+     * order. A test file added under a path sorting after it would take the last
+     * slot and leave the probe checking a suite that had not finished.
      */
     public function test_the_environment_probe_is_the_last_test_in_the_unit_suite(): void
     {

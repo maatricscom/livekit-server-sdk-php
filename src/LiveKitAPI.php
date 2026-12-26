@@ -44,7 +44,7 @@ final readonly class LiveKitAPI
     public function __construct(
         ?string $host = null,
         ?string $apiKey = null,
-        ?string $apiSecret = null,
+        #[\SensitiveParameter] ?string $apiSecret = null,
         ?ClientOptions $options = null,
         ?ClientInterface $httpClient = null,
         ?RequestFactoryInterface $requestFactory = null,

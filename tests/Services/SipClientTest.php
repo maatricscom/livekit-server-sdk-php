@@ -7,6 +7,7 @@ namespace LiveKit\Tests\Services;
 use LiveKit\Contracts\SipClientInterface;
 use LiveKit\Exceptions\SipCallError;
 use LiveKit\Exceptions\TwirpException;
+use LiveKit\Http\RegionCache;
 use LiveKit\Options\CreateSipDispatchRuleOptions;
 use LiveKit\Options\CreateSipInboundTrunkOptions;
 use LiveKit\Options\CreateSipOutboundTrunkOptions;
@@ -56,7 +57,11 @@ use LiveKit\Proto\UpdateSIPDispatchRuleRequest;
 use LiveKit\Proto\UpdateSIPInboundTrunkRequest;
 use LiveKit\Proto\UpdateSIPOutboundTrunkRequest;
 use LiveKit\Services\SipClient;
+use LiveKit\Tests\Support\MockHttpClient;
 use LiveKit\Tests\Support\TwirpTestCase;
+use Nyholm\Psr7\Response;
+use PHPUnit\Framework\Attributes\DataProvider;
+use Psr\Http\Client\ClientExceptionInterface;
 
 final class SipClientTest extends TwirpTestCase
 {
@@ -1251,6 +1256,63 @@ final class SipClientTest extends TwirpTestCase
             'tel:+15105550199',
             $this->decodeRequest(TransferSIPParticipantRequest::class)->getTransferTo(),
         );
+    }
+
+    /** @return iterable<string, array{\Closure(SipClient): mixed, \Closure(MockHttpClient): mixed, int}> */
+    public static function callsThatRingATelephone(): iterable
+    {
+        $dial = static fn (SipClient $sip): mixed => $sip->createSipParticipant('ST_outbound', '+15105550123', 'my-room');
+        $transfer = static fn (SipClient $sip): mixed => $sip->transferSipParticipant('my-room', 'caller-7', 'tel:+15105550199');
+
+        $timeout = static fn (MockHttpClient $http): mixed => $http->pushException(
+            new class ('Operation timed out') extends \RuntimeException implements ClientExceptionInterface {}
+        );
+
+        yield 'a dial that timed out may be ringing' => [$dial, $timeout, 1];
+        yield 'a transfer that timed out may be ringing' => [$transfer, $timeout, 1];
+
+        // livekit/sip answers a dial with a 5xx only while it has sent no INVITE, so that
+        // an SDK with failover can go elsewhere without placing the call twice.
+        yield 'a dial LiveKit could not place goes to the next region' => [
+            $dial,
+            static fn (MockHttpClient $http): mixed => $http->pushResponse(
+                new Response(503, [], '{"code":"unavailable","msg":"cpu exhausted"}')
+            ),
+            2,
+        ];
+
+        // It makes no such promise for a transfer: this one was accepted by the provider,
+        // which then stopped saying how it was going.
+        yield 'a transfer LiveKit lost sight of may be ringing' => [
+            $transfer,
+            static fn (MockHttpClient $http): mixed => $http->pushResponse(new Response(500, [], json_encode([
+                'code' => 'internal',
+                'msg' => 'call transfer failed: REFER subscription terminated without a final status',
+                'meta' => ['sip_transfer_reason' => 'STR_SUBSCRIPTION_TERMINATED'],
+            ], JSON_THROW_ON_ERROR))),
+            1,
+        ];
+    }
+
+    /**
+     * @param \Closure(SipClient): mixed      $call
+     * @param \Closure(MockHttpClient): mixed $failure
+     */
+    #[DataProvider('callsThatRingATelephone')]
+    public function testATelephoneIsNotRungTwice(\Closure $call, \Closure $failure, int $expectedAttempts): void
+    {
+        RegionCache::shared()->clear();
+        $failure($this->http);
+        $this->http->pushResponse(new Response(200, [], '{"regions":[{"url":"https://other.livekit.cloud"}]}'));
+        $this->http->pushResponse(new Response(200));
+
+        try {
+            $call($this->client);
+        } catch (TwirpException) {
+        }
+
+        $attempts = array_filter($this->http->requests(), static fn ($r): bool => $r->getMethod() === 'POST');
+        self::assertCount($expectedAttempts, $attempts);
     }
 
     public function testTrunkFailuresStayPlainTwirpExceptions(): void

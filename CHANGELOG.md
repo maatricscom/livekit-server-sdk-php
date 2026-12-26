@@ -5,6 +5,37 @@ All notable changes to this project are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres
 to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Security
+
+- `AccessToken::toJwt()` refuses a room configuration that carries a credential in the places it used to
+  miss: the deprecated singular `file`, `stream` and `segments` of a room composite egress, an S3 session
+  token or role external id, and a proxy password. Each of these was signed into the token, where whoever
+  held it could read it. `allowSensitiveCredentials()` still opts out.
+- `TokenVerifier` and `WebhookReceiver` refuse a token with no `exp` claim, which they used to accept
+  forever. LiveKit's server and its Node SDK require the claim as well.
+- Credentials stay out of stack traces. The API secret, the tokens this package sends, the Meta API key, SIP
+  trunk passwords and stream URLs are passed through parameters marked `#[\SensitiveParameter]`, so an
+  error tracker that records arguments records a placeholder.
+
+### Fixed
+
+- A room configuration with an empty part, such as a `GCPUpload` that leaves the credentials to the
+  deployment, produced a token LiveKit refused: the part was written as `[]` where a message has to be
+  `{}`. Attributes keyed `'0'`, `'1'` had the same problem. `ClaimGrants::toArray()` now returns both as
+  objects.
+- `performRpc()` was cut off after ten seconds whatever `responseTimeoutMs` said. LiveKit cancels a request
+  at the `X-Twirp-Timeout-Ms` sent with it, and that carried the client's default. This call no longer
+  sends the header, so the server waits as long as the response window asks.
+- Failover no longer repeats `createSipParticipant()`, `transferSipParticipant()`, `dialWhatsAppCall()` or
+  `performRpc()` after a timeout or a gateway's 5xx, neither of which says whether the phone is ringing or
+  the method ran; up to three attempts could each ring it. After a 5xx from LiveKit itself only
+  `createSipParticipant()` still goes to another region, because LiveKit reports one for a dial only before
+  dialling. For the other three it can follow a transfer the provider accepted or a method that ran and
+  threw. A region pin is still followed by all of them.
+- The `User-Agent` names the release it comes from. Every release until now called itself 0.1.0.
+
 ## [0.3.0] - 2026-09-21
 
 ### Changed
@@ -208,6 +239,7 @@ Why the package is built and checked the way it is — the generated trees, the 
 is not repeated here. `CONTRIBUTING.md` covers how to work on it and `docs/design.md` records the
 reasoning behind the design.
 
+[Unreleased]: https://github.com/maatricscom/livekit-server-sdk-php/compare/v0.3.0...HEAD
 [0.3.0]: https://github.com/maatricscom/livekit-server-sdk-php/releases/tag/v0.3.0
 [0.2.0]: https://github.com/maatricscom/livekit-server-sdk-php/releases/tag/v0.2.0
 [0.1.1]: https://github.com/maatricscom/livekit-server-sdk-php/releases/tag/v0.1.1

@@ -30,7 +30,9 @@ missed. They are not obstacles; each one exists because something was once forgo
 
 1. **The method**, on the client. Options go in `LiveKit\Options\*` as `final readonly`
    DTOs with named arguments; return the generated `LiveKit\Proto\*` message, except
-   for a list RPC, which is unwrapped to a plain array.
+   for a list RPC, which is unwrapped to a plain array. If sending the call twice could
+   ring a telephone twice, or do anything else twice, pass `replayable: false`, or
+   `replayUnanswered: false` where LiveKit's own 5xx is known to mean nothing happened.
 2. **The interface** in `LiveKit\Contracts`. Each one declares every method its client
    has, and `ReadmeExamplesTest` checks the table in the README that documents this.
 3. **The sweep entry** in `RpcSweepTest::rpcs()`. `RpcCoverageTest` fails without it,

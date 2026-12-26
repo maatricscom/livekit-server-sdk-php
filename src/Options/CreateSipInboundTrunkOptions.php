@@ -30,7 +30,7 @@ final readonly class CreateSipInboundTrunkOptions
         public ?array $allowedAddresses = null,
         public ?array $allowedNumbers = null,
         public ?string $authUsername = null,
-        public ?string $authPassword = null,
+        #[\SensitiveParameter] public ?string $authPassword = null,
         public ?string $authRealm = null,
         public ?array $headers = null,
         public ?array $headersToAttributes = null,

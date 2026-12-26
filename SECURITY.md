@@ -41,10 +41,10 @@ get subtly wrong:
   default instead.
 - A token `TokenVerifier` accepts that it should refuse: one signed with a
   different secret, one outside its own `nbf`/`exp` window beyond the configured
-  clock tolerance, one issued for a different API key, or one that gets a
-  different algorithm honoured. HS256 is pinned rather than read from the token's
-  own header, so `alg: none` and a same-secret HS384 or HS512 are both refused —
-  anything that gets past that is in scope.
+  clock tolerance, one with no `exp` at all, one issued for a different API key,
+  or one that gets a different algorithm honoured. HS256 is pinned rather than
+  read from the token's own header, so `alg: none` and a same-secret HS384 or
+  HS512 are both refused — anything that gets past that is in scope.
 - A webhook this package accepts that LiveKit did not sign, or one whose body was
   altered after signing.
 - A signature, hash or token comparison that is not constant-time.

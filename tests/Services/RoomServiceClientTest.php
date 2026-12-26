@@ -6,6 +6,9 @@ namespace LiveKit\Tests\Services;
 
 use Google\Protobuf\Internal\Message;
 use LiveKit\Contracts\RoomServiceClientInterface;
+use LiveKit\Exceptions\TwirpException;
+use LiveKit\Http\RegionCache;
+use LiveKit\Options\ClientOptions;
 use LiveKit\Options\CreateRoomOptions;
 use LiveKit\Options\ListRoomsOptions;
 use LiveKit\Options\SendDataOptions;
@@ -40,7 +43,11 @@ use LiveKit\Proto\UpdateRoomMetadataRequest;
 use LiveKit\Proto\UpdateSubscriptionsRequest;
 use LiveKit\Proto\UpdateSubscriptionsResponse;
 use LiveKit\Services\RoomServiceClient;
+use LiveKit\Tests\Support\MockHttpClient;
 use LiveKit\Tests\Support\TwirpTestCase;
+use Nyholm\Psr7\Response;
+use PHPUnit\Framework\Attributes\DataProvider;
+use Psr\Http\Client\ClientExceptionInterface;
 
 final class RoomServiceClientTest extends TwirpTestCase
 {
@@ -589,6 +596,64 @@ final class RoomServiceClientTest extends TwirpTestCase
         self::assertSame(0, $sent->getResponseTimeoutMs());
 
         $this->assertVideoGrant(['roomAdmin' => true, 'room' => 'my-room'], $request);
+    }
+
+    /** @return iterable<string, array{int|null, ClientOptions}> */
+    public static function performRpcTimeouts(): iterable
+    {
+        yield 'a window the caller asked for' => [60_000, new ClientOptions()];
+        yield 'the window the server assumes' => [null, new ClientOptions()];
+        yield 'a client with a timeout of its own' => [60_000, new ClientOptions(requestTimeout: 45)];
+    }
+
+    /**
+     * LiveKit's server works out how long to wait from the response window in the
+     * request, and cuts that short at X-Twirp-Timeout-Ms if the header is there. So any
+     * deadline sent from here could only end the call before the reply was due.
+     */
+    #[DataProvider('performRpcTimeouts')]
+    public function testPerformRpcLeavesTheDeadlineToTheServer(?int $responseTimeoutMs, ClientOptions $options): void
+    {
+        $psr17 = $this->psr17();
+        $this->http->pushResponse($this->protoResponse(new PerformRpcResponse()));
+
+        new RoomServiceClient(self::HOST, self::API_KEY, self::API_SECRET, $options, $this->http, $psr17, $psr17)
+            ->performRpc('my-room', 'alice', 'greet', '{}', $responseTimeoutMs);
+
+        self::assertFalse($this->http->lastRequest()->hasHeader('X-Twirp-Timeout-Ms'));
+    }
+
+    /** @return iterable<string, array{\Closure(MockHttpClient): mixed}> */
+    public static function performRpcFailures(): iterable
+    {
+        yield 'the request timed out' => [static fn (MockHttpClient $http): mixed => $http->pushException(
+            new class ('Operation timed out') extends \RuntimeException implements ClientExceptionInterface {}
+        )];
+        // A method that ran and threw reaches the caller as an HTTP 500 from LiveKit.
+        yield 'the method threw' => [static fn (MockHttpClient $http): mixed => $http->pushResponse(
+            new Response(500, [], '{"code":"internal","msg":"RpcError 1500: Application error in method handler"}')
+        )];
+    }
+
+    /** @param \Closure(MockHttpClient): mixed $failure */
+    #[DataProvider('performRpcFailures')]
+    public function testAParticipantIsNotAskedTwiceToRunAMethod(\Closure $failure): void
+    {
+        RegionCache::shared()->clear();
+        $psr17 = $this->psr17();
+        $failure($this->http);
+        $this->http->pushResponse(new Response(200, [], '{"regions":[{"url":"https://other.livekit.cloud"}]}'));
+        $this->http->pushResponse($this->protoResponse(new PerformRpcResponse()));
+
+        $client = new RoomServiceClient(self::HOST, self::API_KEY, self::API_SECRET, null, $this->http, $psr17, $psr17);
+
+        try {
+            $client->performRpc('my-room', 'alice', 'charge-card', '{}');
+            self::fail('expected TwirpException');
+        } catch (TwirpException) {
+        }
+
+        self::assertSame(1, $this->http->requestCount());
     }
 
     public function testClientImplementsTheContractWithAllFourteenRpcs(): void

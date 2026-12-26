@@ -558,8 +558,10 @@ the package works against something other than this repository's own idea of Liv
    tag you are about to create. The format is [Keep a Changelog](https://keepachangelog.com/en/1.1.0/);
    the versioning is [semver](https://semver.org/spec/v2.0.0.html), which before 1.0 permits a breaking
    change in a minor — say so in the entry when one is there.
-4. `composer check-protocol` passes, so the pinned `livekit/protocol` tag is stated consistently in every
+4. `TwirpClient::VERSION` is that same version. It goes out in the `User-Agent` of every request, and
+   `ToolingConfigTest` fails until it matches the newest release in `CHANGELOG.md`.
+5. `composer check-protocol` passes, so the pinned `livekit/protocol` tag is stated consistently in every
    file that names it.
-5. Tag the commit `vX.Y.Z` and push the tag. Packagist builds the release from it, and
+6. Tag the commit `vX.Y.Z` and push the tag. Packagist builds the release from it, and
    `.gitattributes` decides what the tarball contains — check with
    `git archive --format=tar HEAD | tar -t` if you have changed what ships.
