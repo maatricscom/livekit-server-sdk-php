@@ -109,6 +109,8 @@ elsewhere:
 
 - **`RpcCoverageTest`** — every service-client method has an `RpcSweepTest` entry, and no entry names a
   method that no longer exists. Derived from `LiveKitAPI` by reflection.
+- **`ClientInterfacesTest`** — a client and its interface in `LiveKit\Contracts` have the same methods, with
+  the same parameters. Derived the same way.
 - **`OptionMappingTest`** — every option of every client method has an entry naming the request field it
   sets, and is sent alone to prove it. Derived the same way. An enum option is also held to refusing a value
   its enum does not define.

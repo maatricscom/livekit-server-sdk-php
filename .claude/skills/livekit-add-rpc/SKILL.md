@@ -33,8 +33,9 @@ missed. They are not obstacles; each one exists because something was once forgo
    for a list RPC, which is unwrapped to a plain array. If sending the call twice could
    ring a telephone twice, or do anything else twice, pass `replayable: false`, or
    `replayUnanswered: false` where LiveKit's own 5xx is known to mean nothing happened.
-2. **The interface** in `LiveKit\Contracts`. Each one declares every method its client
-   has, and `ReadmeExamplesTest` checks the table in the README that documents this.
+2. **The interface** in `LiveKit\Contracts`, with the same parameters, and
+   `#[\Override]` on the client's method. `ClientInterfacesTest` fails while the two
+   differ, and `ReadmeExamplesTest` checks the table in the README that lists them.
 3. **The sweep entry** in `RpcSweepTest::rpcs()`. `RpcCoverageTest` fails without it,
    in both directions — it also fails if an entry names a method that no longer
    exists. It derives the expected list by reflection over `LiveKitAPI`, so a whole new

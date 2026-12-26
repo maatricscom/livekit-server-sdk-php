@@ -21,6 +21,7 @@ final class AgentDispatchClient extends ServiceBase implements AgentDispatchClie
 {
     private const string SERVICE = 'AgentDispatchService';
 
+    #[\Override]
     public function createDispatch(
         string $room,
         string $agentName,
@@ -57,6 +58,7 @@ final class AgentDispatchClient extends ServiceBase implements AgentDispatchClie
         );
     }
 
+    #[\Override]
     public function deleteDispatch(string $dispatchId, string $room): AgentDispatch
     {
         $request = new DeleteAgentDispatchRequest();
@@ -87,6 +89,7 @@ final class AgentDispatchClient extends ServiceBase implements AgentDispatchClie
      * those keep throwing. Node's getDispatch() returns undefined on the empty list
      * alone and so throws in the case it documents; we diverge deliberately.
      */
+    #[\Override]
     public function getDispatch(string $dispatchId, string $room): ?AgentDispatch
     {
         try {
@@ -107,6 +110,7 @@ final class AgentDispatchClient extends ServiceBase implements AgentDispatchClie
      *
      * @return list<AgentDispatch>
      */
+    #[\Override]
     public function listDispatch(string $room, ?string $dispatchId = null): array
     {
         $request = new ListAgentDispatchRequest();

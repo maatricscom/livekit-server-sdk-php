@@ -44,6 +44,7 @@ final class EgressClient extends ServiceBase implements EgressClientInterface
 {
     private const string SERVICE = 'Egress';
 
+    #[\Override]
     public function startRoomCompositeEgress(
         string $roomName,
         EncodedOutputs|EncodedFileOutput|StreamOutput|SegmentedFileOutput $output,
@@ -67,6 +68,7 @@ final class EgressClient extends ServiceBase implements EgressClientInterface
         return $this->egressInfoRpc('StartRoomCompositeEgress', $request);
     }
 
+    #[\Override]
     public function startWebEgress(
         string $url,
         EncodedOutputs|EncodedFileOutput|StreamOutput|SegmentedFileOutput $output,
@@ -88,6 +90,7 @@ final class EgressClient extends ServiceBase implements EgressClientInterface
         return $this->egressInfoRpc('StartWebEgress', $request);
     }
 
+    #[\Override]
     public function startParticipantEgress(
         string $roomName,
         string $identity,
@@ -109,6 +112,7 @@ final class EgressClient extends ServiceBase implements EgressClientInterface
         return $this->egressInfoRpc('StartParticipantEgress', $request);
     }
 
+    #[\Override]
     public function startTrackCompositeEgress(
         string $roomName,
         EncodedOutputs|EncodedFileOutput|StreamOutput|SegmentedFileOutput $output,
@@ -132,6 +136,7 @@ final class EgressClient extends ServiceBase implements EgressClientInterface
     /**
      * @param list<WebhookConfig>|null $webhooks
      */
+    #[\Override]
     public function startTrackEgress(
         string $roomName,
         DirectFileOutput|string $output,
@@ -152,11 +157,13 @@ final class EgressClient extends ServiceBase implements EgressClientInterface
         return $this->egressInfoRpc('StartTrackEgress', $request);
     }
 
+    #[\Override]
     public function startEgress(StartEgressRequest $request): EgressInfo
     {
         return $this->egressInfoRpc('StartEgress', $request);
     }
 
+    #[\Override]
     public function updateLayout(string $egressId, string $layout): EgressInfo
     {
         $request = new UpdateLayoutRequest();
@@ -170,6 +177,7 @@ final class EgressClient extends ServiceBase implements EgressClientInterface
      * @param list<string>|null $addOutputUrls
      * @param list<string>|null $removeOutputUrls
      */
+    #[\Override]
     public function updateStream(
         string $egressId,
         #[\SensitiveParameter] ?array $addOutputUrls = null,
@@ -197,6 +205,7 @@ final class EgressClient extends ServiceBase implements EgressClientInterface
      *
      * iterateEgress() and listAllEgress() walk the cursor when that is what you want.
      */
+    #[\Override]
     public function listEgress(?ListEgressOptions $options = null): ListEgressResponse
     {
         return $this->egressPage($options, $options->pageToken ?? '');
@@ -209,6 +218,7 @@ final class EgressClient extends ServiceBase implements EgressClientInterface
      *
      * @return \Generator<int, EgressInfo, mixed, void>
      */
+    #[\Override]
     public function iterateEgress(?ListEgressOptions $options = null): \Generator
     {
         $token = $options->pageToken ?? '';
@@ -245,6 +255,7 @@ final class EgressClient extends ServiceBase implements EgressClientInterface
      *
      * @return list<EgressInfo>
      */
+    #[\Override]
     public function listAllEgress(?ListEgressOptions $options = null): array
     {
         return iterator_to_array($this->iterateEgress($options), false);
@@ -284,6 +295,7 @@ final class EgressClient extends ServiceBase implements EgressClientInterface
         );
     }
 
+    #[\Override]
     public function stopEgress(string $egressId): EgressInfo
     {
         $request = new StopEgressRequest();
