@@ -956,6 +956,7 @@ final class SipClient extends ServiceBase implements SipClientInterface
      *
      * @throws \LiveKit\Exceptions\TwirpException
      */
+    #[\Override]
     public function startSipSensitiveInput(string $sipCallId): SensitiveInputInfo
     {
         $request = new StartSIPSensitiveInputRequest();
@@ -985,6 +986,7 @@ final class SipClient extends ServiceBase implements SipClientInterface
      *
      * @throws \LiveKit\Exceptions\TwirpException
      */
+    #[\Override]
     public function stopSipSensitiveInput(string $sipCallId, string $sensitiveInputId): StopSensitiveInputResponse
     {
         $request = new StopSIPSensitiveInputRequest();
@@ -1009,6 +1011,7 @@ final class SipClient extends ServiceBase implements SipClientInterface
      *
      * @throws \LiveKit\Exceptions\TwirpException
      */
+    #[\Override]
     public function listSipSensitiveInputs(string $sipCallId): array
     {
         $request = new ListSIPSensitiveInputsRequest();

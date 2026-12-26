@@ -7,11 +7,13 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]: 0.4.0
 
-**Breaking for implementors of `SipClientInterface`**, which gains three methods. Nothing changes for callers.
+**Breaking for implementors of two client interfaces.** `SipClientInterface` gains three methods, and
+`EgressClientInterface::updateStream()` a fourth parameter. Every existing call stays as it is. A `match`
+without a `default` needs an arm for each value its enum gained; `WebhookEventType` and `JobStatus` gained one.
 
 The generated classes now come from `livekit/protocol` **v1.56.0**, up from v1.52.0. No class, method or field
-was removed, and no call in this package changed. One generated constant has a new value,
-`DataTrackExtensionID::DTEI_PARTICIPANT_SID`, which nothing here sends.
+was removed. One generated constant has a new value, `DataTrackExtensionID::DTEI_PARTICIPANT_SID`, which nothing
+here sends.
 
 ### Security
 
@@ -32,6 +34,9 @@ was removed, and no call in this package changed. One generated constant has a n
   `playDialtone: true` override that one.
 - `AgentEndpointGrant`, `AgentThreadGrant` and `AgentDatabaseGrant`, for the claims `agentEndpoint`,
   `agentThread` and `agentDatabase`. Each has a method on `AccessToken`, `addAgentEndpointGrant()` and so on.
+  A blank `agentName` or `deployment` is a `ConfigurationException`, because LiveKit reads it as every one.
+- `updateStream()` takes `$addDestinations`, a list of `StreamDestination`: a stream URL and an id of your
+  choice. The `StreamInfo` of the stream carries the id back, where its URL comes without the stream key.
 - `ObservabilityGrant::$clientWrite`, which permits publishing the telemetry of a client SDK and nothing else.
 - `WebhookEventType::AgentJobPending`, for the `agent_job_pending` event.
 

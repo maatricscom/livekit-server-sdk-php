@@ -4,8 +4,10 @@ declare(strict_types=1);
 
 namespace LiveKit\Tests\Grants;
 
+use LiveKit\Exceptions\ConfigurationException;
 use LiveKit\Grants\AgentEndpointGrant;
 use LiveKit\Tests\Support\TestCase;
+use PHPUnit\Framework\Attributes\DataProvider;
 
 final class AgentEndpointGrantTest extends TestCase
 {
@@ -25,9 +27,20 @@ final class AgentEndpointGrantTest extends TestCase
         self::assertSame(['deployment' => 'eu'], new AgentEndpointGrant(deployment: 'eu')->toArray());
     }
 
-    /** Go's omitempty: LiveKit reads an absent name and a blank one alike, as no restriction. */
-    public function test_a_blank_name_is_omitted(): void
+    /** @return iterable<string, array{AgentEndpointGrant}> */
+    public static function blankNames(): iterable
     {
-        self::assertSame([], new AgentEndpointGrant(agentName: '', deployment: '')->toArray());
+        yield 'agentName' => [new AgentEndpointGrant(call: true, agentName: '')];
+        yield 'deployment' => [new AgentEndpointGrant(call: true, agentName: 'support', deployment: '')];
+    }
+
+    /** LiveKit reads a blank name as no restriction, so a setting that is missing would open every agent. */
+    #[DataProvider('blankNames')]
+    public function test_a_blank_name_is_refused(AgentEndpointGrant $grant): void
+    {
+        $this->expectException(ConfigurationException::class);
+        $this->expectExceptionMessage("blank {$this->dataName()}");
+
+        $grant->toArray();
     }
 }

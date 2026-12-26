@@ -28,6 +28,7 @@ use LiveKit\Proto\RoomCompositeEgressRequest;
 use LiveKit\Proto\SegmentedFileOutput;
 use LiveKit\Proto\StartEgressRequest;
 use LiveKit\Proto\StopEgressRequest;
+use LiveKit\Proto\StreamDestination;
 use LiveKit\Proto\StreamOutput;
 use LiveKit\Proto\TokenPagination;
 use LiveKit\Proto\TrackCompositeEgressRequest;
@@ -174,19 +175,30 @@ final class EgressClient extends ServiceBase implements EgressClientInterface
     }
 
     /**
-     * @param list<string>|null $addOutputUrls
-     * @param list<string>|null $removeOutputUrls
+     * Adds streams to a running egress and removes others.
+     *
+     * A stream added by $addDestinations has an id of your choice, which its StreamInfo
+     * carries back. That is how to tell streams apart: the URL there comes without the
+     * stream key. Remove it by its URL, like any other. An id is good for one stream of an
+     * egress, and is not free again once that one is removed.
+     *
+     * @param list<string>|null            $addOutputUrls
+     * @param list<string>|null            $removeOutputUrls
+     * @param list<StreamDestination>|null $addDestinations  ignored by a LiveKit built from a protocol
+     *                                                       before v1.53.1
      */
     #[\Override]
     public function updateStream(
         string $egressId,
         #[\SensitiveParameter] ?array $addOutputUrls = null,
         #[\SensitiveParameter] ?array $removeOutputUrls = null,
+        #[\SensitiveParameter] ?array $addDestinations = null,
     ): EgressInfo {
         $request = new UpdateStreamRequest();
         $request->setEgressId($egressId);
         $request->setAddOutputUrls($addOutputUrls ?? []);
         $request->setRemoveOutputUrls($removeOutputUrls ?? []);
+        $request->setAddDestinations($addDestinations ?? []);
 
         return $this->egressInfoRpc('UpdateStream', $request);
     }
