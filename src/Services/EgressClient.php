@@ -170,8 +170,8 @@ final class EgressClient extends ServiceBase implements EgressClientInterface
      */
     public function updateStream(
         string $egressId,
-        ?array $addOutputUrls = null,
-        ?array $removeOutputUrls = null,
+        #[\SensitiveParameter] ?array $addOutputUrls = null,
+        #[\SensitiveParameter] ?array $removeOutputUrls = null,
     ): EgressInfo {
         $request = new UpdateStreamRequest();
         $request->setEgressId($egressId);

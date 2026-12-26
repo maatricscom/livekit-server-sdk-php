@@ -7,6 +7,7 @@ namespace LiveKit\Grants;
 use LiveKit\Proto\AutoTrackEgress;
 use LiveKit\Proto\EncodedFileOutput;
 use LiveKit\Proto\ImageOutput;
+use LiveKit\Proto\ProxyConfig;
 use LiveKit\Proto\RoomConfiguration;
 use LiveKit\Proto\SegmentedFileOutput;
 
@@ -19,12 +20,18 @@ use LiveKit\Proto\SegmentedFileOutput;
  * account, an Azure account key or a stream key does not stay on the server —
  * it is published to whoever the token was minted for.
  *
- * LiveKit's own Go SDK refuses to sign such a token unless the caller opts in,
- * and this is the same check, field for field — with one addition. Go walks a
- * room's image outputs but its type switch has no case for them, so an S3 secret
- * on an image output passes. It leaks the same way as any other, so it is checked
- * here. Being stricter can only refuse a token that would have published a
- * credential, and the opt-out is there for anyone who means to.
+ * LiveKit's own Go SDK refuses to sign such a token unless the caller opts in.
+ * This is that check, and it looks in more places, because Go's lets three things
+ * through:
+ *
+ *   - a room's image outputs, which it walks without a case for them;
+ *   - the deprecated singular `output` of a room composite request, which takes the
+ *     same objects as the arrays that replaced it;
+ *   - every credential but the main secret of an upload: a session token, the
+ *     external id of an assumed role, a proxy password.
+ *
+ * All of them leak the same way. Being stricter can only refuse a token that would
+ * have published a credential, and the opt-out is there for anyone who means to.
  */
 final class SensitiveCredentials
 {
@@ -50,13 +57,15 @@ final class SensitiveCredentials
         if ($room !== null) {
             // A stream output carries the stream key itself, so there is no field to
             // inspect: its presence is the problem.
-            if (count($room->getStreamOutputs()) > 0) {
+            if (count($room->getStreamOutputs()) > 0 || $room->getStream() !== null) {
                 return true;
             }
 
             if (self::inOutputs($room->getFileOutputs())
                 || self::inOutputs($room->getSegmentOutputs())
                 || self::inOutputs($room->getImageOutputs())
+                || self::inOutput($room->getFile())
+                || self::inOutput($room->getSegments())
             ) {
                 return true;
             }
@@ -92,9 +101,23 @@ final class SensitiveCredentials
             return false;
         }
 
-        return ($output->getS3()?->getSecret() ?? '') !== ''
-            || ($output->getGcp()?->getCredentials() ?? '') !== ''
+        $s3 = $output->getS3();
+        $gcp = $output->getGcp();
+
+        return ($s3?->getSecret() ?? '') !== ''
+            || ($s3?->getSessionToken() ?? '') !== ''
+            || ($s3?->getAssumeRoleExternalId() ?? '') !== ''
+            || ($gcp?->getCredentials() ?? '') !== ''
             || ($output->getAzure()?->getAccountKey() ?? '') !== ''
-            || ($output->getAliOSS()?->getSecret() ?? '') !== '';
+            || ($output->getAliOSS()?->getSecret() ?? '') !== ''
+            || self::inProxy($s3?->getProxy())
+            || self::inProxy($gcp?->getProxy());
+    }
+
+    /** A proxy takes its password in a field of its own or inside the URL. */
+    private static function inProxy(?ProxyConfig $proxy): bool
+    {
+        return $proxy !== null
+            && ($proxy->getPassword() !== '' || (string) parse_url($proxy->getUrl(), PHP_URL_PASS) !== '');
     }
 }

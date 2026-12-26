@@ -49,7 +49,8 @@ final class ConnectorClient extends ServiceBase implements ConnectorClientInterf
     private const string SERVICE = 'Connector';
 
     /**
-     * Places an outbound WhatsApp call.
+     * Places an outbound WhatsApp call. Sent once: failover does not repeat it, because a
+     * failure does not mean the phone did not ring.
      *
      * @param string $whatsappPhoneNumberId   the WhatsApp phone number id placing the call
      * @param string $whatsappToPhoneNumber   the number to call
@@ -59,7 +60,7 @@ final class ConnectorClient extends ServiceBase implements ConnectorClientInterf
     public function dialWhatsAppCall(
         string $whatsappPhoneNumberId,
         string $whatsappToPhoneNumber,
-        string $whatsappApiKey,
+        #[\SensitiveParameter] string $whatsappApiKey,
         string $whatsappCloudApiVersion,
         ?DialWhatsAppCallOptions $options = null,
     ): DialWhatsAppCallResponse {
@@ -105,6 +106,7 @@ final class ConnectorClient extends ServiceBase implements ConnectorClientInterf
             $request,
             DialWhatsAppCallResponse::class,
             $this->authHeader(new VideoGrant(roomCreate: true)),
+            replayable: false,
         );
     }
 
@@ -116,7 +118,7 @@ final class ConnectorClient extends ServiceBase implements ConnectorClientInterf
      */
     public function acceptWhatsAppCall(
         string $whatsappPhoneNumberId,
-        string $whatsappApiKey,
+        #[\SensitiveParameter] string $whatsappApiKey,
         string $whatsappCloudApiVersion,
         string $whatsappCallId,
         SessionDescription $sdp,
@@ -235,7 +237,7 @@ final class ConnectorClient extends ServiceBase implements ConnectorClientInterf
      */
     public function disconnectWhatsAppCall(
         string $whatsappCallId,
-        string $whatsappApiKey,
+        #[\SensitiveParameter] string $whatsappApiKey,
         ?int $disconnectReason = null,
     ): DisconnectWhatsAppCallResponse {
         $request = new DisconnectWhatsAppCallRequest();

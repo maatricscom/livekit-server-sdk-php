@@ -7,7 +7,14 @@ namespace LiveKit\Tests\Grants;
 use LiveKit\Grants\ClaimGrants;
 use LiveKit\Grants\SIPGrant;
 use LiveKit\Grants\VideoGrant;
+use LiveKit\Proto\EncodedFileOutput;
+use LiveKit\Proto\GCPUpload;
+use LiveKit\Proto\RoomAgentDispatch;
+use LiveKit\Proto\RoomCompositeEgressRequest;
+use LiveKit\Proto\RoomConfiguration;
+use LiveKit\Proto\RoomEgress;
 use LiveKit\Tests\Support\TestCase;
+use PHPUnit\Framework\Attributes\DataProvider;
 
 final class ClaimGrantsTest extends TestCase
 {
@@ -109,6 +116,21 @@ final class ClaimGrantsTest extends TestCase
         self::assertSame('{"attributes":{"seat":"3A"}}', json_encode($grants->toArray()));
     }
 
+    /**
+     * PHP turns the keys '0', '1', '2' into integers, and an array keyed that way is
+     * what json_encode() writes as a list. No literal shows it being typed as strings,
+     * but attributes out of a form or a JSON body arrive like this.
+     */
+    public function test_attributes_keyed_like_a_list_are_still_an_object(): void
+    {
+        /** @var array<string, string> $attributes */
+        $attributes = json_decode('{"0":"a","1":"b"}', true, 512, JSON_THROW_ON_ERROR);
+
+        $grants = new ClaimGrants()->setAttributes($attributes);
+
+        self::assertSame('{"attributes":{"0":"a","1":"b"}}', json_encode($grants->toArray()));
+    }
+
     public function test_a_room_configuration_is_serialized_the_way_the_server_reads_it(): void
     {
         $config = new \LiveKit\Proto\RoomConfiguration()
@@ -122,9 +144,49 @@ final class ClaimGrantsTest extends TestCase
         // camelCase field names from the proto's json_name, which a hand-built
         // array would get wrong for anything multi-word.
         self::assertSame(
-            ['name' => 'my-room', 'emptyTimeout' => 300, 'metadata' => '{"tier":"gold"}'],
-            $claims['roomConfig']
+            '{"name":"my-room","emptyTimeout":300,"metadata":"{\\"tier\\":\\"gold\\"}"}',
+            json_encode($claims['roomConfig'], JSON_THROW_ON_ERROR)
         );
+    }
+
+    /** @return iterable<string, array{RoomConfiguration, string}> */
+    public static function roomConfigurationsWithEmptyParts(): iterable
+    {
+        yield 'an egress that asks for nothing' => [
+            new RoomConfiguration()->setEgress(new RoomEgress()),
+            '{"egress":{}}',
+        ];
+
+        yield 'an upload that leaves the credentials to the deployment' => [
+            new RoomConfiguration()->setEgress(new RoomEgress()->setRoom(
+                new RoomCompositeEgressRequest()->setFileOutputs([new EncodedFileOutput()->setGcp(new GCPUpload())])
+            )),
+            '{"egress":{"room":{"fileOutputs":[{"gcp":{}}]}}}',
+        ];
+
+        yield 'an agent with no name' => [
+            new RoomConfiguration()->setAgents([new RoomAgentDispatch()]),
+            '{"agents":[{}]}',
+        ];
+
+        yield 'a tag keyed like a list' => [
+            new RoomConfiguration()->setTags(['0' => 'a']),
+            '{"tags":{"0":"a"}}',
+        ];
+    }
+
+    /**
+     * An empty message is {} and an empty list is [], and a PHP array cannot say which
+     * it came from. LiveKit parses this claim with protojson, which refuses the whole
+     * token over a [ where it expects a message: the holder gets a 401 that says
+     * nothing about the room configuration.
+     */
+    #[DataProvider('roomConfigurationsWithEmptyParts')]
+    public function test_an_empty_part_of_a_room_configuration_stays_an_object(RoomConfiguration $config, string $json): void
+    {
+        $claims = new ClaimGrants()->setRoomConfig($config)->toArray();
+
+        self::assertSame($json, json_encode($claims['roomConfig'], JSON_THROW_ON_ERROR));
     }
 
     public function test_a_room_configuration_set_but_empty_stays_an_object(): void

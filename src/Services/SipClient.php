@@ -747,6 +747,10 @@ final class SipClient extends ServiceBase implements SipClientInterface
      * The grant is sip.call, not sip.admin: dialing is a call operation, and a token with
      * only sip.admin is rejected. Verified against the Node SDK.
      *
+     * Failover sends this to another region only when LiveKit itself reports a 5xx, which it
+     * does only before it has dialled. After a timeout the outcome is unknown and the phone
+     * may be ringing, so look for the participant in the room before dialing again.
+     *
      * @param string                 $number              number to dial (proto field sip_call_to)
      * @param SIPOutboundConfig|null $outboundTrunkConfig inline trunk config instead of a stored trunk
      *
@@ -845,6 +849,7 @@ final class SipClient extends ServiceBase implements SipClientInterface
             SIPParticipantInfo::class,
             $this->authHeader(new VideoGrant(), new SIPGrant(call: true)),
             $requestTimeout,
+            replayUnanswered: false,
         );
 
         return $response;
@@ -856,6 +861,9 @@ final class SipClient extends ServiceBase implements SipClientInterface
      * Needs two grants: roomAdmin scoped to $roomName, because the transfer acts on a
      * participant in that room, and sip.call, because it dials the destination. Verified
      * against the Node SDK.
+     *
+     * Sent once: failover does not repeat it, because even a failure LiveKit reports can
+     * follow a REFER the provider accepted.
      *
      * @param string $transferTo SIP URI or tel: URI of the destination
      *
@@ -898,6 +906,7 @@ final class SipClient extends ServiceBase implements SipClientInterface
                 new SIPGrant(call: true),
             ),
             $requestTimeout,
+            replayable: false,
         );
 
         return $response;

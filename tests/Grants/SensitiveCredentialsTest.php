@@ -16,6 +16,7 @@ use LiveKit\Proto\AzureBlobUpload;
 use LiveKit\Proto\EncodedFileOutput;
 use LiveKit\Proto\GCPUpload;
 use LiveKit\Proto\ImageOutput;
+use LiveKit\Proto\ProxyConfig;
 use LiveKit\Proto\RoomCompositeEgressRequest;
 use LiveKit\Proto\RoomConfiguration;
 use LiveKit\Proto\RoomEgress;
@@ -81,6 +82,58 @@ final class SensitiveCredentialsTest extends TestCase
         yield 'track egress with an S3 secret' => [$withEgress(
             new RoomEgress()->setTracks(new AutoTrackEgress()->setFilepath('f')->setS3($s3()))
         )];
+
+        // The deprecated singular `output` oneof of the same request. It takes the same
+        // objects as the plural arrays above, so it leaks the same credentials.
+        yield 'room file in the deprecated oneof' => [$withEgress(
+            new RoomEgress()->setRoom(new RoomCompositeEgressRequest()->setFile(
+                new EncodedFileOutput()->setFilepath('f')->setS3($s3())
+            ))
+        )];
+
+        yield 'room stream in the deprecated oneof' => [$withEgress(
+            new RoomEgress()->setRoom(new RoomCompositeEgressRequest()->setStream(
+                new StreamOutput()->setUrls(['rtmp://example.com/live/STREAMKEY'])
+            ))
+        )];
+
+        yield 'room segments in the deprecated oneof' => [$withEgress(
+            new RoomEgress()->setRoom(new RoomCompositeEgressRequest()->setSegments(
+                new SegmentedFileOutput()->setS3($s3())
+            ))
+        )];
+
+        // Credentials other than the main secret. livekit_egress.proto marks every one
+        // of these fields SENSITIVITY_SECRET.
+        $fileTo = static fn (EncodedFileOutput $file): RoomConfiguration => $withEgress(
+            new RoomEgress()->setRoom(new RoomCompositeEgressRequest()->setFileOutputs([$file]))
+        );
+
+        yield 'an S3 session token' => [$fileTo(
+            new EncodedFileOutput()->setS3(new S3Upload()->setBucket('b')->setSessionToken('TOKEN'))
+        )];
+
+        yield 'the external id of an S3 role' => [$fileTo(
+            new EncodedFileOutput()->setS3(new S3Upload()->setAssumeRoleArn('arn')->setAssumeRoleExternalId('ID'))
+        )];
+
+        yield 'an S3 proxy password' => [$fileTo(
+            new EncodedFileOutput()->setS3(new S3Upload()->setProxy(
+                new ProxyConfig()->setUrl('http://proxy.example')->setUsername('u')->setPassword('PASSWORD')
+            ))
+        )];
+
+        yield 'a GCP proxy password' => [$fileTo(
+            new EncodedFileOutput()->setGcp(new GCPUpload()->setProxy(
+                new ProxyConfig()->setUrl('http://proxy.example')->setPassword('PASSWORD')
+            ))
+        )];
+
+        yield 'a proxy password written into its URL' => [$fileTo(
+            new EncodedFileOutput()->setS3(new S3Upload()->setProxy(
+                new ProxyConfig()->setUrl('http://u:PASSWORD@proxy.example:3128')
+            ))
+        )];
     }
 
     #[DataProvider('configsThatLeak')]
@@ -125,6 +178,34 @@ final class SensitiveCredentialsTest extends TestCase
         yield 'S3 without a secret' => [new RoomConfiguration()->setEgress(
             new RoomEgress()->setRoom(new RoomCompositeEgressRequest()->setFileOutputs([
                 new EncodedFileOutput()->setS3(new S3Upload()->setBucket('b')->setRegion('eu-central-1')),
+            ]))
+        )];
+
+        yield 'a file in the deprecated oneof, without a secret' => [new RoomConfiguration()->setEgress(
+            new RoomEgress()->setRoom(new RoomCompositeEgressRequest()->setFile(
+                new EncodedFileOutput()->setFilepath('f')->setS3(new S3Upload()->setBucket('b'))
+            ))
+        )];
+
+        yield 'GCP through the deployment\'s own identity' => [new RoomConfiguration()->setEgress(
+            new RoomEgress()->setRoom(new RoomCompositeEgressRequest()->setFileOutputs([
+                new EncodedFileOutput()->setFilepath('f')->setGcp(new GCPUpload()->setBucket('b')),
+            ]))
+        )];
+
+        yield 'a proxy user without a password' => [new RoomConfiguration()->setEgress(
+            new RoomEgress()->setRoom(new RoomCompositeEgressRequest()->setFileOutputs([
+                new EncodedFileOutput()->setS3(new S3Upload()->setBucket('b')->setProxy(
+                    new ProxyConfig()->setUrl('http://user:@proxy.example:3128')
+                )),
+            ]))
+        )];
+
+        yield 'an open proxy' => [new RoomConfiguration()->setEgress(
+            new RoomEgress()->setRoom(new RoomCompositeEgressRequest()->setFileOutputs([
+                new EncodedFileOutput()->setS3(new S3Upload()->setBucket('b')->setProxy(
+                    new ProxyConfig()->setUrl('http://proxy.example:3128')
+                )),
             ]))
         )];
 

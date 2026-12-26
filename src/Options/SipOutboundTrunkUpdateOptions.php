@@ -30,7 +30,7 @@ final readonly class SipOutboundTrunkUpdateOptions
         public ?string $destinationCountry = null,
         public ?ListUpdate $numbers = null,
         public ?string $authUsername = null,
-        public ?string $authPassword = null,
+        #[\SensitiveParameter] public ?string $authPassword = null,
         public ?string $name = null,
         public ?string $metadata = null,
         public ?int $mediaEncryption = null,

@@ -47,7 +47,7 @@ abstract class ServiceBase
     public function __construct(
         ?string $host = null,
         ?string $apiKey = null,
-        ?string $apiSecret = null,
+        #[\SensitiveParameter] ?string $apiSecret = null,
         ?ClientOptions $options = null,
         ?ClientInterface $httpClient = null,
         ?RequestFactoryInterface $requestFactory = null,
@@ -141,8 +141,10 @@ abstract class ServiceBase
         string $method,
         Message $request,
         string $responseClass,
-        string $jwt,
+        #[\SensitiveParameter] string $jwt,
         ?int $timeoutSeconds = null,
+        bool $replayable = true,
+        bool $replayUnanswered = true,
     ): Message {
         return $this->transport->request(
             $service,
@@ -151,6 +153,8 @@ abstract class ServiceBase
             $responseClass,
             $jwt,
             $timeoutSeconds,
+            $replayable,
+            $replayUnanswered,
         );
     }
 

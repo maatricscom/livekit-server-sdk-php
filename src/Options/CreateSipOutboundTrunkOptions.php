@@ -30,7 +30,7 @@ final readonly class CreateSipOutboundTrunkOptions
         public ?string $metadata = null,
         public ?string $destinationCountry = null,
         public ?string $authUsername = null,
-        public ?string $authPassword = null,
+        #[\SensitiveParameter] public ?string $authPassword = null,
         public ?array $headers = null,
         public ?array $headersToAttributes = null,
         public ?array $attributesToHeaders = null,

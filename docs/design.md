@@ -38,9 +38,10 @@ Packagist as an open-source library.
 **Deferred to phase 2 when this was written, and since shipped**
 
 - `ConnectorClient` (5 methods, LiveKit Cloud only)
-- Region failover against `*.livekit.cloud` (`/settings/regions`, exponential backoff), with two
+- Region failover against `*.livekit.cloud` (`/settings/regions`, exponential backoff), with three
   deliberate divergences from the Node SDK that no official SDK has: a `SipCallError` is not replayed,
-  and an HTTP 451 region-pin redirect is followed. See the "Region failover" section of `README.md`.
+  neither is a call that could ring a telephone or run a participant's method twice, and an HTTP 451
+  region-pin redirect is followed. See the "Region failover" section of `README.md`.
 
 The reasoning for deferring them held up: both arrived as new optional constructor parameters and one new
 client class. Because `ClientOptions` is built with named arguments, neither broke backward compatibility,
@@ -221,6 +222,8 @@ final readonly class TwirpClient
         string $responseClass,
         string $jwt,
         ?int $timeoutSeconds = null,   // overrides ClientOptions per call
+        bool $replayable = true,       // false: one attempt, whatever fails
+        bool $replayUnanswered = true, // false: no other region after a timeout
     ): Message;
 }
 ```
@@ -253,7 +256,8 @@ one-argument form throws `GPBDecodeException` on any unrecognized field, reprodu
 The host is normalized: a `ws://` or `wss://` prefix is rewritten to `http://` / `https://`, matching
 `TwirpRPC.ts`. A trailing slash on the host must not produce a double slash in the path. Default request
 timeout is 10 seconds; SIP dial methods raise it to `max(timeout, ringingTimeout + 2s)` or the request
-aborts before the callee answers.
+aborts before the callee answers. `performRpc()` sends none: LiveKit's server cancels a request at that
+deadline, and left alone it derives a sufficient one from the response window.
 
 ### Errors
 
@@ -322,8 +326,8 @@ it is omitted, matching Go's omitempty.
 | Per-API-call service tokens | 10 minutes |
 | Clock tolerance on verification | 60 seconds (server-side Go leeway) |
 
-`exp` is always set — the server rejects tokens without it. `ttl` accepts seconds as `int` or a duration
-string such as `'6h'`. A `roomJoin` grant without an identity throws.
+`exp` is always set — the server rejects tokens without it, and so does `TokenVerifier`. `ttl` accepts
+seconds as `int` or a duration string such as `'6h'`. A `roomJoin` grant without an identity throws.
 
 ### Grant per method
 

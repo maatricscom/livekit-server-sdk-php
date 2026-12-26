@@ -416,6 +416,17 @@ final class RoomServiceClient extends ServiceBase implements RoomServiceClientIn
         );
     }
 
+    /**
+     * Calls a method a participant registered, and returns its reply.
+     *
+     * Sent once: failover does not repeat it, because a failure does not mean the method did
+     * not run. One that ran and threw is itself reported as a failure.
+     *
+     * @param int|null $responseTimeoutMs how long the participant may take to reply; the server
+     *                                    has a default when this is null. It bounds this call in
+     *                                    place of ClientOptions::$requestTimeout, and an HTTP client
+     *                                    with a timeout of its own needs one that is longer still.
+     */
     public function performRpc(
         string $room,
         string $destinationIdentity,
@@ -439,6 +450,11 @@ final class RoomServiceClient extends ServiceBase implements RoomServiceClientIn
             $request,
             PerformRpcResponse::class,
             $this->authHeader(new VideoGrant(roomAdmin: true, room: $room)),
+            // No deadline. The server works one out from the response window, adding a round
+            // trip whose length has changed between its versions, and cuts that short at
+            // whatever X-Twirp-Timeout-Ms says.
+            timeoutSeconds: 0,
+            replayable: false,
         );
     }
 }

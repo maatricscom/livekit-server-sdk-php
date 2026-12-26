@@ -29,7 +29,7 @@ final readonly class WebhookReceiver
 
     private TokenVerifier $verifier;
 
-    public function __construct(?string $apiKey = null, ?string $apiSecret = null)
+    public function __construct(?string $apiKey = null, #[\SensitiveParameter] ?string $apiSecret = null)
     {
         $this->verifier = new TokenVerifier($apiKey, $apiSecret);
     }
@@ -41,7 +41,7 @@ final readonly class WebhookReceiver
      */
     public function receive(
         string $rawBody,
-        ?string $authHeader,
+        #[\SensitiveParameter] ?string $authHeader,
         bool $skipAuth = false,
         int $clockToleranceSeconds = 60,
     ): WebhookEvent {
@@ -75,8 +75,11 @@ final readonly class WebhookReceiver
         return $event;
     }
 
-    private function verify(string $rawBody, ?string $authHeader, int $clockToleranceSeconds): void
-    {
+    private function verify(
+        string $rawBody,
+        #[\SensitiveParameter] ?string $authHeader,
+        int $clockToleranceSeconds,
+    ): void {
         if ($authHeader === null || trim($authHeader) === '') {
             throw WebhookVerificationException::missingAuthorizationHeader();
         }

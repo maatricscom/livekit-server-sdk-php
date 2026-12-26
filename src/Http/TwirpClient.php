@@ -31,7 +31,8 @@ use Psr\Http\Message\StreamFactoryInterface;
  */
 final readonly class TwirpClient
 {
-    public const string VERSION = '0.1.0';
+    /** The release this is, sent in the User-Agent. ToolingConfigTest holds it to CHANGELOG.md. */
+    public const string VERSION = '0.3.0';
 
     public const string REQUEST_ID_HEADER = 'X-Livekit-Request-Id';
 
@@ -82,7 +83,12 @@ final readonly class TwirpClient
      * @template T of Message
      *
      * @param class-string<T> $responseClass
-     * @param int|null        $timeoutSeconds Overrides ClientOptions::$requestTimeout for this call
+     * @param int|null        $timeoutSeconds   Overrides ClientOptions::$requestTimeout for this call
+     * @param bool            $replayable       Whether failover may send this again at all. False for a
+     *                                          call that may have done its work even though LiveKit
+     *                                          reported that it failed.
+     * @param bool            $replayUnanswered Whether it may when no answer came back from LiveKit.
+     *                                          False for a call that rings a telephone.
      *
      * @return T
      */
@@ -91,8 +97,10 @@ final readonly class TwirpClient
         string $method,
         Message $request,
         string $responseClass,
-        string $jwt,
+        #[\SensitiveParameter] string $jwt,
         ?int $timeoutSeconds = null,
+        bool $replayable = true,
+        bool $replayUnanswered = true,
     ): Message {
         $path = sprintf('%s/livekit.%s/%s', $this->options->prefix, $service, $method);
 
@@ -108,12 +116,17 @@ final readonly class TwirpClient
         $requestId = self::requestId();
         $jwtHeader = 'Bearer ' . $jwt;
 
-        $maxAttempts = Failover::attempts(
-            $this->options->failover,
-            Failover::hostnameOf($this->host),
-            $this->options->failoverForce,
-            $timeout,
-        );
+        // Some calls get one attempt, because even a failure LiveKit reports does not mean
+        // that nothing happened. A performRpc() whose method ran and threw comes back as a
+        // 500, and so does a transfer the provider accepted and then stopped reporting on.
+        $maxAttempts = $replayable
+            ? Failover::attempts(
+                $this->options->failover,
+                Failover::hostnameOf($this->host),
+                $this->options->failoverForce,
+                $timeout,
+            )
+            : 1;
 
         $current = $this->host;
         $attempted = [Failover::hostKey($this->host) => true];
@@ -199,6 +212,17 @@ final readonly class TwirpClient
             $retryable = $transportError !== null
                 || ($error !== null && $error->getHttpStatus() >= 500 && !$error instanceof SipCallError);
 
+            // A timeout, whether the HTTP client's own or that of a gateway in between, does
+            // not say whether the request arrived, and the phone it was to ring may be
+            // ringing. A 5xx from LiveKit does say: once it has dialled it answers with a
+            // code that is not retried, so that an SDK with failover does not place the call
+            // a second time (livekit/sip#736).
+            if (!$replayUnanswered
+                && ($transportError !== null || isset($error?->getMeta()[TwirpErrorCode::META_FROM_INTERMEDIARY]))
+            ) {
+                $retryable = false;
+            }
+
             $next = null;
 
             if ($retryable && $attempt + 1 < $maxAttempts) {
@@ -238,7 +262,7 @@ final readonly class TwirpClient
     private function buildRequest(
         string $uri,
         string $body,
-        string $jwtHeader,
+        #[\SensitiveParameter] string $jwtHeader,
         string $requestId,
         int $timeoutSeconds,
     ): RequestInterface {
@@ -334,8 +358,11 @@ final readonly class TwirpClient
      *
      * @return list<string>
      */
-    private function discoverRegions(string $jwtHeader, string $requestId, bool $refresh = false): array
-    {
+    private function discoverRegions(
+        #[\SensitiveParameter] string $jwtHeader,
+        string $requestId,
+        bool $refresh = false,
+    ): array {
         $origin = Failover::origin($this->host);
 
         if ($origin === null) {

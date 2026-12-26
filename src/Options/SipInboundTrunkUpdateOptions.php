@@ -23,7 +23,7 @@ final readonly class SipInboundTrunkUpdateOptions
         public ?ListUpdate $allowedAddresses = null,
         public ?ListUpdate $allowedNumbers = null,
         public ?string $authUsername = null,
-        public ?string $authPassword = null,
+        #[\SensitiveParameter] public ?string $authPassword = null,
         public ?string $authRealm = null,
         public ?string $name = null,
         public ?string $metadata = null,

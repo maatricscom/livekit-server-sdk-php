@@ -504,6 +504,118 @@ final class TwirpClientTest extends TestCase
         );
     }
 
+    /** @return iterable<string, array{\Closure(MockHttpClient): mixed}> */
+    public static function silencesFromLiveKit(): iterable
+    {
+        yield 'the HTTP client gave up waiting' => [static fn (MockHttpClient $http): mixed => $http->pushException(
+            new class ('Operation timed out') extends \RuntimeException implements ClientExceptionInterface {}
+        )];
+        yield 'a gateway gave up waiting' => [static fn (MockHttpClient $http): mixed => $http->pushResponse(
+            new Response(504, ['Content-Type' => 'text/html'], '<h1>504 Gateway Time-out</h1>')
+        )];
+    }
+
+    /** @return iterable<string, array{\Closure(MockHttpClient): mixed}> */
+    public static function failuresLiveKitReports(): iterable
+    {
+        yield 'LiveKit has nowhere to run it' => [static fn (MockHttpClient $http): mixed => $http->pushResponse(
+            new Response(503, [], '{"code":"unavailable","msg":"no response from servers"}')
+        )];
+        yield 'LiveKit failed' => [static fn (MockHttpClient $http): mixed => $http->pushResponse(
+            new Response(500, [], '{"code":"internal","msg":"update room failed"}')
+        )];
+    }
+
+    /**
+     * How often a request goes out after $failure, with a second region ready to serve it.
+     *
+     * @param \Closure(MockHttpClient): mixed $failure
+     */
+    private function timesSent(\Closure $failure, bool $replayable = true, bool $replayUnanswered = true): int
+    {
+        $http = new MockHttpClient();
+        $failure($http);
+        $http->pushResponse($this->regionsResponse('https://fallback.livekit.cloud'));
+        $http->pushResponse($this->roomResponse('my-room'));
+
+        try {
+            $this->transport($http, $this->noBackoff())->request(
+                'RoomService',
+                'CreateRoom',
+                new CreateRoomRequest(),
+                Room::class,
+                'jwt',
+                replayable: $replayable,
+                replayUnanswered: $replayUnanswered,
+            );
+        } catch (TwirpException) {
+        }
+
+        return count(array_filter($http->requests(), static fn ($r): bool => $r->getMethod() === 'POST'));
+    }
+
+    /** @param \Closure(MockHttpClient): mixed $failure */
+    #[DataProvider('silencesFromLiveKit')]
+    #[DataProvider('failuresLiveKitReports')]
+    public function test_a_call_is_replayed_after_any_of_these_unless_it_says_otherwise(\Closure $failure): void
+    {
+        self::assertSame(2, $this->timesSent($failure));
+    }
+
+    /**
+     * For a call where not even LiveKit reporting a failure means that nothing happened.
+     *
+     * @param \Closure(MockHttpClient): mixed $failure
+     */
+    #[DataProvider('silencesFromLiveKit')]
+    #[DataProvider('failuresLiveKitReports')]
+    public function test_a_call_that_is_not_replayable_is_sent_once_whatever_fails(\Closure $failure): void
+    {
+        self::assertSame(1, $this->timesSent($failure, replayable: false));
+    }
+
+    /**
+     * Silence does not say whether the request arrived.
+     *
+     * @param \Closure(MockHttpClient): mixed $silence
+     */
+    #[DataProvider('silencesFromLiveKit')]
+    public function test_a_call_can_decline_a_replay_when_livekit_did_not_answer(\Closure $silence): void
+    {
+        self::assertSame(1, $this->timesSent($silence, replayUnanswered: false));
+    }
+
+    /** @param \Closure(MockHttpClient): mixed $failure */
+    #[DataProvider('failuresLiveKitReports')]
+    public function test_and_still_be_replayed_when_livekit_did(\Closure $failure): void
+    {
+        self::assertSame(2, $this->timesSent($failure, replayUnanswered: false));
+    }
+
+    /**
+     * A region pin turns a request away before serving it, so following one rings nothing
+     * twice, and a pinned project has no other way to place a call at all.
+     */
+    public function test_a_call_sent_once_still_follows_a_region_pin(): void
+    {
+        $http = new MockHttpClient();
+        $http->pushResponse(new Response(451, ['Content-Type' => 'text/plain'], 'project is pinned elsewhere'));
+        $http->pushResponse($this->regionsResponse('https://allowed.livekit.cloud'));
+        $http->pushResponse($this->roomResponse('dialled-once'));
+
+        $room = $this->transport($http, $this->noBackoff())->request(
+            'SIP',
+            'CreateSIPParticipant',
+            new CreateRoomRequest(),
+            Room::class,
+            'jwt',
+            replayable: false,
+        );
+
+        self::assertSame('dialled-once', $room->getName());
+        self::assertSame('allowed.livekit.cloud', $http->lastRequest()->getUri()->getHost());
+    }
+
     public function test_failover_does_not_engage_for_a_host_outside_livekit_cloud(): void
     {
         $http = new MockHttpClient();

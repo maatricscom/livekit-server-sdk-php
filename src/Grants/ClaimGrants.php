@@ -223,16 +223,18 @@ final class ClaimGrants
             // Go marshals this field with protojson, not encoding/json, so the shape
             // has to come from the protobuf runtime rather than from a hand-rolled
             // array -- field names, enum spellings and well-known types all differ.
-            $encoded = json_decode($this->roomConfig->serializeToJsonString(), true, 512, JSON_THROW_ON_ERROR);
-
-            // Set but empty is still set: a pointer field, so it serializes as {}.
-            $claims['roomConfig'] = is_array($encoded) && $encoded !== [] ? $encoded : new \stdClass();
+            //
+            // Decoded into objects, because an array cannot say whether it was {} or []
+            // and every empty message in the configuration would be written back as a
+            // list. The server refuses the whole token over one.
+            $claims['roomConfig'] = json_decode($this->roomConfig->serializeToJsonString(), false, 512, JSON_THROW_ON_ERROR);
         }
 
         // Omitted when empty: json_encode([]) would emit a JSON array, but the
-        // server expects an object. Go omits it for the same reason.
+        // server expects an object. Go omits it for the same reason. The cast is for
+        // attributes keyed '0', '1', ..., which would be emitted as an array too.
         if ($this->attributes !== null && $this->attributes !== []) {
-            $claims['attributes'] = $this->attributes;
+            $claims['attributes'] = (object) $this->attributes;
         }
 
         return $claims;

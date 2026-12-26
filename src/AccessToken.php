@@ -43,7 +43,7 @@ final class AccessToken
 
     public function __construct(
         ?string $apiKey = null,
-        ?string $apiSecret = null,
+        #[\SensitiveParameter] ?string $apiSecret = null,
         ?AccessTokenOptions $options = null,
     ) {
         $apiKey ??= self::env('LIVEKIT_API_KEY');

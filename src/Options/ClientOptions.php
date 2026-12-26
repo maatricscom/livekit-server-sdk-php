@@ -17,11 +17,10 @@ use LiveKit\Http\Failover;
 final readonly class ClientOptions
 {
     /**
-     * @param int         $requestTimeout Seconds. Sent as the X-Twirp-Timeout-Ms header, a hint that
-     *                                    LiveKit may honour -- Twirp itself defines no such header, so
-     *                                    this is not a guarantee. PSR-18 has no per-request timeout
-     *                                    either, so configure your own HTTP client for an actual
-     *                                    client-side deadline.
+     * @param int         $requestTimeout Seconds. Sent as the X-Twirp-Timeout-Ms header, which LiveKit's
+     *                                    server takes as the deadline for the request. It says nothing
+     *                                    to the HTTP client -- PSR-18 has no per-request timeout -- so
+     *                                    configure your own for an actual client-side deadline.
      * @param string      $prefix         Twirp path prefix; LiveKit uses '/twirp'.
      * @param string|null $token          A pre-signed token used verbatim instead of minting one per
      *                                    call. Lets the SDK run without a secret. LIVEKIT_TOKEN is the
@@ -31,11 +30,13 @@ final readonly class ClientOptions
      *                                    On a transport error or an HTTP 5xx the client asks the host
      *                                    for its region list and replays the request against the next
      *                                    one, up to Failover::MAX_ATTEMPTS times, with exponential
-     *                                    backoff. A 4xx is returned immediately. This only ever engages
-     *                                    for *.livekit.cloud hosts -- a replay sends your token to an
-     *                                    origin learned from a server response, so the hosts that can
-     *                                    receive it stay pinned to a domain LiveKit controls. Set false
-     *                                    to disable, or if you would rather handle retries yourself.
+     *                                    backoff. A 4xx is returned immediately, and a call that could
+     *                                    ring a telephone or run a participant's method twice is not
+     *                                    replayed. This only ever engages for *.livekit.cloud hosts --
+     *                                    a replay sends your token to an origin learned from a server
+     *                                    response, so the hosts that can receive it stay pinned to a
+     *                                    domain LiveKit controls. Set false to disable, or if you would
+     *                                    rather handle retries yourself.
      * @param bool        $failoverForce  Internal, for this SDK's own tests: skips the *.livekit.cloud
      *                                    check so failover can be exercised against a local mock. It
      *                                    removes the guarantee described above. Do not set it.
@@ -45,7 +46,7 @@ final readonly class ClientOptions
     public function __construct(
         public int $requestTimeout = 10,
         public string $prefix = '/twirp',
-        public ?string $token = null,
+        #[\SensitiveParameter] public ?string $token = null,
         public WireFormat $wireFormat = WireFormat::Protobuf,
         public bool $failover = true,
         public bool $failoverForce = false,

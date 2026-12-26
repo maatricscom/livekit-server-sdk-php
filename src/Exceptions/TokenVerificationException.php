@@ -6,7 +6,7 @@ namespace LiveKit\Exceptions;
 
 /**
  * A token that could not be accepted: a bad signature, an expired or not-yet-valid
- * window, a malformed token, or one minted for a different API key.
+ * window, no expiry at all, a malformed token, or one minted for a different API key.
  *
  * The underlying cause is kept as the previous exception — firebase/php-jwt
  * distinguishes an expired token from a forged one, and a caller that wants to
@@ -24,6 +24,14 @@ final class TokenVerificationException extends \RuntimeException implements Live
             sprintf('The token could not be verified: %s', $previous->getMessage()),
             0,
             $previous
+        );
+    }
+
+    public static function missingExpiry(): self
+    {
+        return new self(
+            'The token carries no exp claim, so it would never stop being valid. '
+            . 'LiveKit refuses such a token; set an expiry when minting it.'
         );
     }
 

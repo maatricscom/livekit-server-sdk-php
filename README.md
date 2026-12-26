@@ -258,12 +258,13 @@ Pass `skipAuth: true` to `receive()` only in local development, when you have no
 
 ## Timeouts
 
-`ClientOptions::$requestTimeout` (in seconds, default 10) is sent as the `X-Twirp-Timeout-Ms` header, a
-hint to the *server* for how long it may spend on the request — the Twirp protocol itself defines no such
-header, so this is honoured on a best-effort basis rather than a guarantee. It is not, and cannot be, a
-client-side socket timeout, because **PSR-18 defines no per-request timeout at all**. If the server never
-responds — a dropped connection, a network partition — a PSR-18 client with no timeout configured will
-hang indefinitely, not throw. Configure a client-side timeout yourself on whatever HTTP client you inject:
+`ClientOptions::$requestTimeout` (in seconds, default 10) is sent as the `X-Twirp-Timeout-Ms` header, which
+tells the *server* how long it may spend on the request. The header is LiveKit's own rather than Twirp's,
+and its open-source server enforces it: the work is cancelled once the time is up, so a value shorter than
+a call needs cuts the call off. It is not, and cannot be, a client-side socket timeout, because **PSR-18
+defines no per-request timeout at all**. If the server never responds — a dropped connection, a network
+partition — a PSR-18 client with no timeout configured will hang indefinitely, not throw. Configure a
+client-side timeout yourself on whatever HTTP client you inject:
 
 ```php
 use GuzzleHttp\Client;
@@ -291,21 +292,24 @@ need a bounded worst case.
 > | default failover, `requestTimeout: 10` | **177 s** |
 > | default failover, `requestTimeout: 30` | **182 s** |
 >
-> Note which knob did nothing. Tripling `requestTimeout` moved the total by three percent, because it is
-> only the server-side hint described above — the time is spent in the retries, against regions slower to
-> give up than the one first asked. If bounded latency matters more to you than surviving a bad region, as
+> Note which knob did nothing. Tripling `requestTimeout` moved the total by three percent, because it
+> bounds the work on the server and nothing else — the time is spent in the retries, against regions slower
+> to give up than the one first asked. If bounded latency matters more to you than surviving a bad region, as
 > it does on a request serving a web page, set `new ClientOptions(failover: false)` and handle the failure
 > yourself.
 
 A `requestTimeout` of zero or less sends no header at all, leaving the server to apply its own default:
-`0` would otherwise tell it that it has no time, and a negative number is not a deadline.
+`0` would otherwise tell it that it has no time, and a negative number is not a deadline. `performRpc()`
+never sends it either, because the server works out how long to wait from `responseTimeoutMs`.
 
 > [!WARNING]
 > An application that dials with `waitUntilAnswered` must give its HTTP client a socket timeout longer
 > than `SipClient::dialRequestTimeout()`. That call has to stay open while the callee's phone rings, and
 > its floor is the ringing timeout plus a margin (32 seconds for the defaults) — a client-side timeout
 > shorter than that aborts the request while the phone is still ringing, before LiveKit's own deadline
-> ever has a chance to fire.
+> ever has a chance to fire. The same goes for `performRpc()`, which stays open until the participant
+> replies or the server stops waiting: your `responseTimeoutMs` plus a few seconds for the round trip, or
+> between 12 and 22 seconds when you pass none, depending on the server's version.
 
 ## Rooms and participants
 
@@ -700,8 +704,8 @@ What counts as retryable is deliberately narrow:
 
 | Outcome | Retried? | Why |
 | --- | --- | --- |
-| Transport error (connection refused, reset, timeout) | yes | the region may be unreachable |
-| HTTP 5xx | yes | the region may be unhealthy |
+| Transport error (connection refused, reset, timeout) | yes, except for four calls — see below | the region may be unreachable |
+| HTTP 5xx | yes, except for three of those — see below | the region may be unhealthy |
 | HTTP 4xx | no | the request is what is wrong; another region answers the same |
 | HTTP 451 | **redirected** | a region pin, not a failure — see below |
 | `SipCallError` | **no** | see below |
@@ -711,6 +715,14 @@ But SIP status metadata means the call reached the far end and the far end answe
 answer. Another region cannot produce a better answer; it would just dial the number a second time, ring a
 real phone again, and bill for it. This SDK therefore treats a `SipCallError` as final. (The Node SDK does
 retry it; this is a deliberate difference.)
+
+Four calls are held back further, because sending one again can do something twice. After a timeout, or a 5xx
+from a gateway in between, nothing says whether the phone is ringing or the method ran, so none of them is
+retried. A 5xx that LiveKit itself reports is a different matter for `createSipParticipant()`: LiveKit
+answers with one only before it has dialled, so that call does go to the next region. For
+`transferSipParticipant()`, `dialWhatsAppCall()` and `performRpc()` it settles nothing — a method that ran
+and threw comes back as a 500, for one — and they are sent once. After a timeout, look for the participant in
+the room before you dial again.
 
 Two limits are worth knowing about:
 
@@ -839,10 +851,10 @@ Configuration mistakes (a missing host, a missing or too-short API secret) throw
 `LiveKit\Exceptions\ConfigurationException` at construction time, before any network call is made.
 
 Verifying rather than making a call has its own two: `TokenVerificationException` for a token that does
-not check out — a bad signature, an expired or not-yet-valid window, a token that cannot be parsed, or one
-minted for a different API key — and `WebhookVerificationException` for a webhook this SDK will not
-accept. Both keep the underlying cause as the previous exception, so a caller that wants to tell an
-expired token from a forged one still can:
+not check out — a bad signature, an expired or not-yet-valid window, no expiry at all, a token that cannot
+be parsed, or one minted for a different API key — and `WebhookVerificationException` for a webhook this
+SDK will not accept. Both keep the underlying cause as the previous exception, so a caller that wants to
+tell an expired token from a forged one still can:
 
 ```php
 use LiveKit\Exceptions\TokenVerificationException;
@@ -876,10 +888,10 @@ $token = new AccessToken('API_KEY', 'API_SECRET', new AccessTokenOptions(
 
 > [!WARNING]
 > A JWT is signed, not encrypted, so everything in it is readable by whoever holds it. If the room
-> configuration's egress carries an S3 secret, a GCP service account, an Azure account key or a stream
-> output, `toJwt()` refuses to sign rather than publish those to the participant — the same rule LiveKit's
-> Go SDK applies. `AccessToken::allowSensitiveCredentials()` opts out, for a token that genuinely stays
-> server-side.
+> configuration's egress carries an S3 secret or session token, a GCP service account, an Azure account key,
+> a proxy password or a stream output, `toJwt()` refuses to sign rather than publish those to the
+> participant — the rule LiveKit's Go SDK applies, in a few more places.
+> `AccessToken::allowSensitiveCredentials()` opts out, for a token that genuinely stays server-side.
 
 ## Static analysis
 

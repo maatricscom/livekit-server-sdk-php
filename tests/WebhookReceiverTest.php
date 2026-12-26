@@ -207,6 +207,21 @@ final class WebhookReceiverTest extends TestCase
         new WebhookReceiver(self::API_KEY, self::API_SECRET)->receive($body, $jwt);
     }
 
+    public function test_rejects_a_webhook_token_that_never_expires(): void
+    {
+        $body = $this->sampleBody();
+
+        $jwt = \Firebase\JWT\JWT::encode(
+            ['iss' => self::API_KEY, 'sha256' => base64_encode(hash('sha256', $body, true))],
+            self::API_SECRET,
+            'HS256'
+        );
+
+        $this->expectException(WebhookVerificationException::class);
+
+        new WebhookReceiver(self::API_KEY, self::API_SECRET)->receive($body, $jwt);
+    }
+
     public function test_accepts_a_token_inside_the_clock_tolerance_window(): void
     {
         $body = $this->sampleBody();

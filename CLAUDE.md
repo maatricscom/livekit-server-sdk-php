@@ -114,8 +114,10 @@ elsewhere:
   argument, constant and resolvable method call exists. Its `FRAGMENTS` map exempts blocks by their first
   two lines *verbatim*, so editing one of those lines means updating the key.
 - **`ReadmeExamplesTest`** — runs the README's dependency-injection example and checks the interface table.
-- **`ToolingConfigTest`** — ties `phpstan.neon.dist`'s `phpVersion.min` to composer's `php` constraint,
-  asserts `executionOrder` is never set, and guards the mock suite's skip paths.
+- **`SensitiveParameterTest`** — fails if a parameter named like a credential lacks `#[\SensitiveParameter]`.
+- **`ToolingConfigTest`** — ties `phpstan.neon.dist`'s `phpVersion.min` to composer's `php` constraint and
+  `TwirpClient::VERSION` to the newest release in `CHANGELOG.md`, asserts `executionOrder` is never set, and
+  guards the mock suite's skip paths.
 - **`ZzEnvLeakProbeTest`** — must sort last: it can only detect leaked environment variables from last
   place, and only PHPUnit's default alphabetical order puts it there. `ToolingConfigTest` is what fails if
   a file is added under a path that sorts after it, or if `executionOrder` is ever set.
@@ -155,6 +157,10 @@ Documented across `README.md` and `CHANGELOG.md`, and not bugs to fix:
   deployment reports that as an empty list or as `not_found`. Node checks only for the empty list and so
   throws in the case its own docblock documents.
 - A `SipCallError` is never replayed by failover — SIP status metadata means the callee answered.
+  `createSipParticipant()` is not replayed when LiveKit did not answer (`replayUnanswered: false`), and
+  `transferSipParticipant()`, `dialWhatsAppCall()` and `performRpc()` are not replayed at all
+  (`replayable: false`). The difference is whether LiveKit's own 5xx means that nothing happened: for a dial
+  it does since livekit/sip#736, and for a method that ran and threw it does not.
 - An HTTP 451 region-pin redirect is followed; no official SDK implements this yet.
 - `listEgress()` and `listIngress()` return the response message, not an array, which is what Go, Python
   and Ruby do and what Node does not — Node unwraps and drops the cursor, leaving a caller holding a page
