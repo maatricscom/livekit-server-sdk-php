@@ -293,7 +293,20 @@ final class SipIntegrationTest extends IntegrationTestCase
         try {
             $this->skipIfUnavailable(fn (): mixed => $call($this->noFailoverClient()->sip), 'Sensitive input');
         } catch (TwirpException $e) {
-            self::assertSame(TwirpErrorCode::NOT_FOUND, $e->getTwirpCode(), $e->getMessage());
+            // LiveKit has a reason for this one, SIE_CALL_NOT_FOUND. What Cloud does is look
+            // for the call until the time is up: a start and a stop say deadline_exceeded, and
+            // a list says it in the message of an unknown error. All of them prove that the
+            // route is there, the message was read and the grant is the right one. Without any
+            // of these the answer is another, and comes at once.
+            $code = str_contains($e->getMessage(), 'deadline exceeded')
+                ? TwirpErrorCode::DEADLINE_EXCEEDED
+                : $e->getTwirpCode();
+
+            self::assertContains(
+                $code,
+                [TwirpErrorCode::NOT_FOUND, TwirpErrorCode::DEADLINE_EXCEEDED],
+                $e->getMessage(),
+            );
 
             return;
         }

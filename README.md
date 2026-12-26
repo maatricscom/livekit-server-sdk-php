@@ -679,6 +679,10 @@ failover never repeats a start. After a timeout one may be open whose id you nev
 `$e->getMeta()['sensitive_input_reason']` says why, as the name of a `LiveKit\Proto\SensitiveInputErrorReason`
 constant: `SIE_CALL_NOT_ANSWERED`, for example.
 
+For a call it cannot find, LiveKit Cloud gives no reason and takes its time. Measured in December 2026, a start or
+a stop fails with `deadline_exceeded` when your `requestTimeout` is up, or after 15 seconds if that comes first,
+and a list with `unknown`.
+
 ## WhatsApp and Twilio calls
 
 `ConnectorClient` bridges a call from WhatsApp or Twilio into a LiveKit room. It is a **LiveKit Cloud**
