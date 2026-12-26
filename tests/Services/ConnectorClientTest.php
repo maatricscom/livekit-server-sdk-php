@@ -30,6 +30,7 @@ use LiveKit\Tests\Support\MockHttpClient;
 use LiveKit\Tests\Support\TwirpTestCase;
 use Nyholm\Psr7\Response;
 use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\Attributes\TestWith;
 use Psr\Http\Client\ClientExceptionInterface;
 
 final class ConnectorClientTest extends TwirpTestCase
@@ -217,6 +218,25 @@ final class ConnectorClientTest extends TwirpTestCase
             (int) $sent->getRingingTimeout()?->getSeconds(),
             'The ring window is pinned rather than left to the server default.'
         );
+    }
+
+    #[TestWith([0])]
+    #[TestWith([-5])]
+    public function testAcceptWhatsAppCallTakesARingWindowOfZeroOrLessAsNotSet(int $ringingTimeout): void
+    {
+        $this->http->pushResponse($this->protoResponse(new AcceptWhatsAppCallResponse()));
+
+        $this->client()->acceptWhatsAppCall(
+            'PN_123',
+            'k',
+            '23.0',
+            'WACID_abc',
+            $this->sdp(),
+            new AcceptWhatsAppCallOptions(ringingTimeout: $ringingTimeout, waitUntilAnswered: true),
+        );
+
+        self::assertSame(30, (int) $this->decodeRequest(AcceptWhatsAppCallRequest::class)->getRingingTimeout()?->getSeconds());
+        self::assertSame('32000', $this->http->lastRequest()->getHeaderLine('X-Twirp-Timeout-Ms'));
     }
 
     public function testAcceptWhatsAppCallRaisesATooShortCallerTimeoutToTheFloor(): void

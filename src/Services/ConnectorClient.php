@@ -172,7 +172,7 @@ final class ConnectorClient extends ServiceBase implements ConnectorClientInterf
                 // though it adds one for the SIP equivalent. A timeout equal to the
                 // ring window can abort at the moment the call is answered, so this
                 // uses the same floor as everything else that rings.
-                $ringingTimeout ??= DialTimeout::DEFAULT_RINGING_TIMEOUT_SECONDS;
+                $ringingTimeout = DialTimeout::ringWindow($ringingTimeout);
                 $requestTimeout = DialTimeout::requestTimeout($options->timeout, $ringingTimeout);
             }
 

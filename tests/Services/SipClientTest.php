@@ -61,6 +61,7 @@ use LiveKit\Tests\Support\MockHttpClient;
 use LiveKit\Tests\Support\TwirpTestCase;
 use Nyholm\Psr7\Response;
 use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\Attributes\TestWith;
 use Psr\Http\Client\ClientExceptionInterface;
 
 final class SipClientTest extends TwirpTestCase
@@ -1092,6 +1093,24 @@ final class SipClientTest extends TwirpTestCase
         self::assertSame('62000', $this->http->lastRequest()->getHeaderLine('X-Twirp-Timeout-Ms'));
     }
 
+    /** LiveKit reads such a window as not set, so the request has to outlast the default one. */
+    #[TestWith([0])]
+    #[TestWith([-5])]
+    public function testCreateSipParticipantTakesARingingWindowOfZeroOrLessAsNotSet(int $ringingTimeout): void
+    {
+        $this->http->pushResponse($this->protoResponse(new SIPParticipantInfo()));
+
+        $this->client->createSipParticipant(
+            'ST_outbound',
+            '+15105550123',
+            'my-room',
+            new CreateSipParticipantOptions(ringingTimeout: $ringingTimeout, waitUntilAnswered: true),
+        );
+
+        self::assertSame(30, (int) $this->decodeRequest(CreateSIPParticipantRequest::class)->getRingingTimeout()?->getSeconds());
+        self::assertSame('32000', $this->http->lastRequest()->getHeaderLine('X-Twirp-Timeout-Ms'));
+    }
+
     public function testCreateSipParticipantLeavesTheRingingWindowUnsetWhenNotWaiting(): void
     {
         $this->http->pushResponse($this->protoResponse(new SIPParticipantInfo()));
@@ -1205,6 +1224,24 @@ final class SipClientTest extends TwirpTestCase
             '32000',
             $this->http->lastRequest()->getHeaderLine('X-Twirp-Timeout-Ms'),
         );
+    }
+
+    /** A transfer goes on without the request, so one cut short reports a failure that may not be one. */
+    #[TestWith([0])]
+    #[TestWith([-5])]
+    public function testTransferSipParticipantTakesARingingWindowOfZeroOrLessAsNotSet(int $ringingTimeout): void
+    {
+        $this->http->pushResponse($this->protoResponse(new TransferSIPParticipantResponse()));
+
+        $this->client->transferSipParticipant(
+            'my-room',
+            'caller-7',
+            'tel:+15105550199',
+            new TransferSipParticipantOptions(ringingTimeout: $ringingTimeout),
+        );
+
+        self::assertSame(30, (int) $this->decodeRequest(TransferSIPParticipantRequest::class)->getRingingTimeout()?->getSeconds());
+        self::assertSame('32000', $this->http->lastRequest()->getHeaderLine('X-Twirp-Timeout-Ms'));
     }
 
     public function testCreateSipParticipantRaisesSipCallErrorWhenTheMetaCarriesASipStatus(): void
