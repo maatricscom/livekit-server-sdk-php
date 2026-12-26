@@ -69,7 +69,7 @@ class SIPTrunkInfo extends \Google\Protobuf\Internal\Message
      */
     protected $inbound_username = '';
     /**
-     * Generated from protobuf field <code>string inbound_password = 7 [(.logger.sensitivity) = SENSITIVITY_SECRET];</code>
+     * Generated from protobuf field <code>string inbound_password = 7 [(.logger.sensitivity) = SENSITIVITY_SECRET, (.exposure.hide) = HIDE_AGENT_TOOLS];</code>
      */
     protected $inbound_password = '';
     /**
@@ -77,7 +77,7 @@ class SIPTrunkInfo extends \Google\Protobuf\Internal\Message
      */
     protected $outbound_username = '';
     /**
-     * Generated from protobuf field <code>string outbound_password = 9 [(.logger.sensitivity) = SENSITIVITY_SECRET];</code>
+     * Generated from protobuf field <code>string outbound_password = 9 [(.logger.sensitivity) = SENSITIVITY_SECRET, (.exposure.hide) = HIDE_AGENT_TOOLS];</code>
      */
     protected $outbound_password = '';
     /**
@@ -372,7 +372,7 @@ class SIPTrunkInfo extends \Google\Protobuf\Internal\Message
     }
 
     /**
-     * Generated from protobuf field <code>string inbound_password = 7 [(.logger.sensitivity) = SENSITIVITY_SECRET];</code>
+     * Generated from protobuf field <code>string inbound_password = 7 [(.logger.sensitivity) = SENSITIVITY_SECRET, (.exposure.hide) = HIDE_AGENT_TOOLS];</code>
      * @return string
      */
     public function getInboundPassword()
@@ -381,7 +381,7 @@ class SIPTrunkInfo extends \Google\Protobuf\Internal\Message
     }
 
     /**
-     * Generated from protobuf field <code>string inbound_password = 7 [(.logger.sensitivity) = SENSITIVITY_SECRET];</code>
+     * Generated from protobuf field <code>string inbound_password = 7 [(.logger.sensitivity) = SENSITIVITY_SECRET, (.exposure.hide) = HIDE_AGENT_TOOLS];</code>
      * @param string $var
      * @return $this
      */
@@ -416,7 +416,7 @@ class SIPTrunkInfo extends \Google\Protobuf\Internal\Message
     }
 
     /**
-     * Generated from protobuf field <code>string outbound_password = 9 [(.logger.sensitivity) = SENSITIVITY_SECRET];</code>
+     * Generated from protobuf field <code>string outbound_password = 9 [(.logger.sensitivity) = SENSITIVITY_SECRET, (.exposure.hide) = HIDE_AGENT_TOOLS];</code>
      * @return string
      */
     public function getOutboundPassword()
@@ -425,7 +425,7 @@ class SIPTrunkInfo extends \Google\Protobuf\Internal\Message
     }
 
     /**
-     * Generated from protobuf field <code>string outbound_password = 9 [(.logger.sensitivity) = SENSITIVITY_SECRET];</code>
+     * Generated from protobuf field <code>string outbound_password = 9 [(.logger.sensitivity) = SENSITIVITY_SECRET, (.exposure.hide) = HIDE_AGENT_TOOLS];</code>
      * @param string $var
      * @return $this
      */

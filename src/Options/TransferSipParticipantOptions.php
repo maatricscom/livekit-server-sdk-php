@@ -12,7 +12,9 @@ namespace LiveKit\Options;
 final readonly class TransferSipParticipantOptions
 {
     /**
-     * @param bool|null                  $playDialtone   play a dialtone to the SIP participant while transferring
+     * @param bool|null                  $playDialtone   play a dialtone to the SIP participant while transferring;
+     *                                                   deprecated upstream in favour of a choice of tones, which
+     *                                                   this package does not offer yet
      * @param array<string, string>|null $headers        added to the REFER SIP request
      * @param int|null                   $ringingTimeout seconds the transfer destination has to answer
      * @param int|null                   $timeout        HTTP request timeout in seconds. NOT a proto field: it is a

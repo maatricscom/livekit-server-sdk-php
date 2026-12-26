@@ -9,6 +9,10 @@ namespace LiveKit\Grants;
  */
 final readonly class AgentGrant
 {
+    /**
+     * @param bool $databaseAdmin removed upstream in livekit/protocol v1.54.1: a LiveKit built from that or
+     *                            anything later ignores it. Kept for one that is older.
+     */
     public function __construct(
         public bool $admin = false,
         public bool $simulationAdmin = false,

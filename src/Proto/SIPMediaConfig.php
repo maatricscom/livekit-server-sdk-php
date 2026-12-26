@@ -36,6 +36,13 @@ class SIPMediaConfig extends \Google\Protobuf\Internal\Message
      * Generated from protobuf field <code>optional .google.protobuf.Duration media_timeout = 4;</code>
      */
     protected $media_timeout = null;
+    /**
+     * Stop sending audio RTP while outbound DTMF digits are sent.
+     * Always on when the telephone-event clock rate differs from the audio codec's.
+     *
+     * Generated from protobuf field <code>bool drop_audio_during_dtmf = 5;</code>
+     */
+    protected $drop_audio_during_dtmf = false;
 
     /**
      * Constructor.
@@ -50,6 +57,9 @@ class SIPMediaConfig extends \Google\Protobuf\Internal\Message
      *     @type int $encryption
      *     @type \Google\Protobuf\Duration $media_timeout
      *           Use specific media timeout. If zero or not specified, will use default timeout.
+     *     @type bool $drop_audio_during_dtmf
+     *           Stop sending audio RTP while outbound DTMF digits are sent.
+     *           Always on when the telephone-event clock rate differs from the audio codec's.
      * }
      */
     public function __construct($data = null)
@@ -172,6 +182,33 @@ class SIPMediaConfig extends \Google\Protobuf\Internal\Message
     public function setMediaTimeout(\Google\Protobuf\Duration|null $var)
     {
         $this->media_timeout = $var;
+
+        return $this;
+    }
+
+    /**
+     * Stop sending audio RTP while outbound DTMF digits are sent.
+     * Always on when the telephone-event clock rate differs from the audio codec's.
+     *
+     * Generated from protobuf field <code>bool drop_audio_during_dtmf = 5;</code>
+     * @return bool
+     */
+    public function getDropAudioDuringDtmf()
+    {
+        return $this->drop_audio_during_dtmf;
+    }
+
+    /**
+     * Stop sending audio RTP while outbound DTMF digits are sent.
+     * Always on when the telephone-event clock rate differs from the audio codec's.
+     *
+     * Generated from protobuf field <code>bool drop_audio_during_dtmf = 5;</code>
+     * @param bool $var
+     * @return $this
+     */
+    public function setDropAudioDuringDtmf(bool $var)
+    {
+        $this->drop_audio_during_dtmf = $var;
 
         return $this;
     }

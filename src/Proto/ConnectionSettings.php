@@ -34,6 +34,12 @@ class ConnectionSettings extends \Google\Protobuf\Internal\Message
      * Generated from protobuf field <code>optional bool auto_subscribe_data_track = 5;</code>
      */
     protected $auto_subscribe_data_track = null;
+    /**
+     * preferred ICE candidate protocol, UDP means no preference
+     *
+     * Generated from protobuf field <code>.livekit.CandidateProtocol candidate_protocol = 6;</code>
+     */
+    protected $candidate_protocol = 0;
 
     /**
      * Constructor.
@@ -46,6 +52,8 @@ class ConnectionSettings extends \Google\Protobuf\Internal\Message
      *     @type bool $subscriber_allow_pause
      *     @type bool $disable_ice_lite
      *     @type bool $auto_subscribe_data_track
+     *     @type int $candidate_protocol
+     *           preferred ICE candidate protocol, UDP means no preference
      * }
      */
     public function __construct($data = null)
@@ -175,6 +183,32 @@ class ConnectionSettings extends \Google\Protobuf\Internal\Message
     public function setAutoSubscribeDataTrack(bool $var)
     {
         $this->auto_subscribe_data_track = $var;
+
+        return $this;
+    }
+
+    /**
+     * preferred ICE candidate protocol, UDP means no preference
+     *
+     * Generated from protobuf field <code>.livekit.CandidateProtocol candidate_protocol = 6;</code>
+     * @return int one of the values in {@see \LiveKit\Proto\CandidateProtocol}
+     */
+    public function getCandidateProtocol()
+    {
+        return $this->candidate_protocol;
+    }
+
+    /**
+     * preferred ICE candidate protocol, UDP means no preference
+     *
+     * Generated from protobuf field <code>.livekit.CandidateProtocol candidate_protocol = 6;</code>
+     * @param int $var one of the values in {@see \LiveKit\Proto\CandidateProtocol}
+     * @return $this
+     */
+    public function setCandidateProtocol(int $var)
+    {
+        GPBUtil::checkEnum($var, \LiveKit\Proto\CandidateProtocol::class);
+        $this->candidate_protocol = $var;
 
         return $this;
     }

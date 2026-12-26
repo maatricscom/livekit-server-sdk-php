@@ -3,7 +3,7 @@
 * text=auto
 
 # Mark the generated trees as generated. GitHub collapses them in a pull request
-# instead of expanding 376 files, and leaves them out of the language statistics.
+# instead of expanding hundreds of files, and leaves them out of the language statistics.
 # A protocol bump rewrites every one of these, and a diff nobody can read is a
 # diff nobody reads -- including the handful of hand-written files beside them.
 /src/Proto/**     linguist-generated=true

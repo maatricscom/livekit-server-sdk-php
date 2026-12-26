@@ -75,6 +75,14 @@ class SIPDispatchRuleInfo extends \Google\Protobuf\Internal\Message
      */
     protected $room_config = null;
     /**
+     * Sends each call to one agent, selected at random by weight.
+     * Cannot be set together with agents in room_config.
+     * Like room_config, it only applies if the participant initiates the room.
+     *
+     * Generated from protobuf field <code>.livekit.SIPAgentSplit agent_split = 17;</code>
+     */
+    protected $agent_split = null;
+    /**
      * Generated from protobuf field <code>.livekit.SIPMediaConfig media = 16;</code>
      */
     protected $media = null;
@@ -122,6 +130,10 @@ class SIPDispatchRuleInfo extends \Google\Protobuf\Internal\Message
      *           Cloud-only, config preset to use
      *     @type \LiveKit\Proto\RoomConfiguration $room_config
      *           RoomConfiguration to use if the participant initiates the room
+     *     @type \LiveKit\Proto\SIPAgentSplit $agent_split
+     *           Sends each call to one agent, selected at random by weight.
+     *           Cannot be set together with agents in room_config.
+     *           Like room_config, it only applies if the participant initiates the room.
      *     @type \LiveKit\Proto\SIPMediaConfig $media
      *     @type bool $krisp_enabled
      *     @type int $media_encryption
@@ -422,6 +434,45 @@ class SIPDispatchRuleInfo extends \Google\Protobuf\Internal\Message
     public function setRoomConfig(\LiveKit\Proto\RoomConfiguration|null $var)
     {
         $this->room_config = $var;
+
+        return $this;
+    }
+
+    /**
+     * Sends each call to one agent, selected at random by weight.
+     * Cannot be set together with agents in room_config.
+     * Like room_config, it only applies if the participant initiates the room.
+     *
+     * Generated from protobuf field <code>.livekit.SIPAgentSplit agent_split = 17;</code>
+     * @return \LiveKit\Proto\SIPAgentSplit|null
+     */
+    public function getAgentSplit()
+    {
+        return $this->agent_split;
+    }
+
+    public function hasAgentSplit()
+    {
+        return isset($this->agent_split);
+    }
+
+    public function clearAgentSplit()
+    {
+        unset($this->agent_split);
+    }
+
+    /**
+     * Sends each call to one agent, selected at random by weight.
+     * Cannot be set together with agents in room_config.
+     * Like room_config, it only applies if the participant initiates the room.
+     *
+     * Generated from protobuf field <code>.livekit.SIPAgentSplit agent_split = 17;</code>
+     * @param \LiveKit\Proto\SIPAgentSplit $var
+     * @return $this
+     */
+    public function setAgentSplit(\LiveKit\Proto\SIPAgentSplit|null $var)
+    {
+        $this->agent_split = $var;
 
         return $this;
     }

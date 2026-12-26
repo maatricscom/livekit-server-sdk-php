@@ -7,9 +7,13 @@ namespace LiveKit\Grants;
 use LiveKit\Proto\AutoTrackEgress;
 use LiveKit\Proto\EncodedFileOutput;
 use LiveKit\Proto\ImageOutput;
+use LiveKit\Proto\ParticipantEgressConfig;
 use LiveKit\Proto\ProxyConfig;
 use LiveKit\Proto\RoomConfiguration;
 use LiveKit\Proto\SegmentedFileOutput;
+use LiveKit\Proto\StartEgressRequest;
+use LiveKit\Proto\StorageConfig;
+use LiveKit\Proto\TrackEgressConfig;
 
 /**
  * Finds storage credentials hiding in a room configuration.
@@ -21,9 +25,11 @@ use LiveKit\Proto\SegmentedFileOutput;
  * it is published to whoever the token was minted for.
  *
  * LiveKit's own Go SDK refuses to sign such a token unless the caller opts in.
- * This is that check, and it looks in more places, because Go's lets three things
+ * This is that check, and it looks in more places, because Go's lets four things
  * through:
  *
+ *   - everything in the v2 configurations, `room_egress`, `participant_egress` and
+ *     `track_egress`, which it does not open;
  *   - a room's image outputs, which it walks without a case for them;
  *   - the deprecated singular `output` of a room composite request, which takes the
  *     same objects as the arrays that replaced it;
@@ -71,7 +77,33 @@ final class SensitiveCredentials
             }
         }
 
-        return self::inOutput($egress->getTracks());
+        return self::inOutput($egress->getTracks())
+            || self::inV2Config($egress->getRoomEgress())
+            || self::inV2Config($egress->getParticipantEgress())
+            || self::inV2Config($egress->getTrackEgress());
+    }
+
+    /**
+     * The three differ in what they record, not in where it goes: one storage for the
+     * whole request, and any output can bring its own.
+     */
+    private static function inV2Config(StartEgressRequest|ParticipantEgressConfig|TrackEgressConfig|null $config): bool
+    {
+        if ($config === null) {
+            return false;
+        }
+
+        foreach ($config->getOutputs() as $output) {
+            if ($output->hasStream()
+                || self::inOutput($output->getStorage())
+                || self::inOutput($output->getSegments())
+                || self::inOutput($output->getImages())
+            ) {
+                return true;
+            }
+        }
+
+        return self::inOutput($config->getStorage());
     }
 
     /** @param iterable<mixed> $outputs */
@@ -97,6 +129,7 @@ final class SensitiveCredentials
             && !$output instanceof SegmentedFileOutput
             && !$output instanceof AutoTrackEgress
             && !$output instanceof ImageOutput
+            && !$output instanceof StorageConfig
         ) {
             return false;
         }

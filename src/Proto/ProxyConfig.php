@@ -23,7 +23,7 @@ class ProxyConfig extends \Google\Protobuf\Internal\Message
      */
     protected $username = '';
     /**
-     * Generated from protobuf field <code>string password = 3 [(.logger.sensitivity) = SENSITIVITY_SECRET];</code>
+     * Generated from protobuf field <code>string password = 3 [(.logger.sensitivity) = SENSITIVITY_SECRET, (.exposure.hide) = HIDE_AGENT_TOOLS];</code>
      */
     protected $password = '';
 
@@ -89,7 +89,7 @@ class ProxyConfig extends \Google\Protobuf\Internal\Message
     }
 
     /**
-     * Generated from protobuf field <code>string password = 3 [(.logger.sensitivity) = SENSITIVITY_SECRET];</code>
+     * Generated from protobuf field <code>string password = 3 [(.logger.sensitivity) = SENSITIVITY_SECRET, (.exposure.hide) = HIDE_AGENT_TOOLS];</code>
      * @return string
      */
     public function getPassword()
@@ -98,7 +98,7 @@ class ProxyConfig extends \Google\Protobuf\Internal\Message
     }
 
     /**
-     * Generated from protobuf field <code>string password = 3 [(.logger.sensitivity) = SENSITIVITY_SECRET];</code>
+     * Generated from protobuf field <code>string password = 3 [(.logger.sensitivity) = SENSITIVITY_SECRET, (.exposure.hide) = HIDE_AGENT_TOOLS];</code>
      * @param string $var
      * @return $this
      */

@@ -60,9 +60,11 @@ use LiveKit\Proto\UpdateSIPOutboundTrunkRequest;
 /**
  * Client for the LiveKit SIP API.
  *
- * Implements the 16 live RPCs of the livekit.SIP service plus the three partial-update
- * convenience wrappers of the Node SDK (updateSipDispatchRuleFields,
- * updateSipInboundTrunkFields, updateSipOutboundTrunkFields).
+ * Implements 16 of the 19 live RPCs of the livekit.SIP service plus the three
+ * partial-update convenience wrappers of the Node SDK (updateSipDispatchRuleFields,
+ * updateSipInboundTrunkFields, updateSipOutboundTrunkFields). The other three came with
+ * livekit/protocol v1.56.0, for LiveKit Cloud only, and have no method yet:
+ * StartSIPSensitiveInput, StopSIPSensitiveInput and ListSIPSensitiveInputs.
  *
  * There is no createSipTrunk(): at livekit/protocol v1.52.0 the RPC is commented out in
  * livekit_sip.proto and marked DELETED, so POSTing to /twirp/livekit.SIP/CreateSIPTrunk
@@ -807,8 +809,8 @@ final class SipClient extends ServiceBase implements SipClientInterface
             $request->setDtmf($options->dtmf);
         }
 
-        // play_ringtone is deprecated upstream in favour of play_dialtone, and has the same
-        // effect, so the deprecated option is folded into the current field.
+        // play_ringtone and play_dialtone are both deprecated upstream and have the same
+        // effect, so the older option is folded into the newer field.
         $playDialtone = $options->playDialtone ?? $options->playRingtone;
         if ($playDialtone !== null) {
             $request->setPlayDialtone($playDialtone);

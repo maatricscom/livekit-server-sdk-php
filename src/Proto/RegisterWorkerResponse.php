@@ -22,6 +22,12 @@ class RegisterWorkerResponse extends \Google\Protobuf\Internal\Message
      * Generated from protobuf field <code>.livekit.ServerInfo server_info = 3;</code>
      */
     protected $server_info = null;
+    /**
+     * present iff the registration carried endpoints and the server supports the data plane
+     *
+     * Generated from protobuf field <code>.livekit.AgentHttp.AgentEndpointSettings endpoint_settings = 4;</code>
+     */
+    protected $endpoint_settings = null;
 
     /**
      * Constructor.
@@ -31,6 +37,8 @@ class RegisterWorkerResponse extends \Google\Protobuf\Internal\Message
      *
      *     @type string $worker_id
      *     @type \LiveKit\Proto\ServerInfo $server_info
+     *     @type \LiveKit\Proto\AgentHttp\AgentEndpointSettings $endpoint_settings
+     *           present iff the registration carried endpoints and the server supports the data plane
      * }
      */
     public function __construct($data = null)
@@ -88,6 +96,41 @@ class RegisterWorkerResponse extends \Google\Protobuf\Internal\Message
     public function setServerInfo(\LiveKit\Proto\ServerInfo|null $var)
     {
         $this->server_info = $var;
+
+        return $this;
+    }
+
+    /**
+     * present iff the registration carried endpoints and the server supports the data plane
+     *
+     * Generated from protobuf field <code>.livekit.AgentHttp.AgentEndpointSettings endpoint_settings = 4;</code>
+     * @return \LiveKit\Proto\AgentHttp\AgentEndpointSettings|null
+     */
+    public function getEndpointSettings()
+    {
+        return $this->endpoint_settings;
+    }
+
+    public function hasEndpointSettings()
+    {
+        return isset($this->endpoint_settings);
+    }
+
+    public function clearEndpointSettings()
+    {
+        unset($this->endpoint_settings);
+    }
+
+    /**
+     * present iff the registration carried endpoints and the server supports the data plane
+     *
+     * Generated from protobuf field <code>.livekit.AgentHttp.AgentEndpointSettings endpoint_settings = 4;</code>
+     * @param \LiveKit\Proto\AgentHttp\AgentEndpointSettings $var
+     * @return $this
+     */
+    public function setEndpointSettings(\LiveKit\Proto\AgentHttp\AgentEndpointSettings|null $var)
+    {
+        $this->endpoint_settings = $var;
 
         return $this;
     }

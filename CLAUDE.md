@@ -14,12 +14,12 @@ composer analyse         # phpstan, level max, no baseline
 composer lint            # pint --test
 composer fix             # pint, writes
 composer refactor        # rector, dry run; advisory, exits 2 when it has suggestions
-composer check-protocol  # the pinned livekit/protocol tag agrees across 8 files
+composer check-protocol  # the pinned livekit/protocol tag agrees everywhere it is named
 composer generate-protos # regenerate src/Proto, metadata/ and src/ProtocolVersion.php
 ```
 
 `vendor/bin/pint` **must never be given a path.** A path argument overrides `exclude` in `pint.json` and
-reformats all 360 generated files in `src/Proto`, which the CI drift check then rejects. Use the composer
+reformats every generated file in `src/Proto`, which the CI drift check then rejects. Use the composer
 scripts, which pass none.
 
 ### The three test suites
@@ -118,6 +118,9 @@ elsewhere:
   two lines *verbatim*, so editing one of those lines means updating the key.
 - **`ReadmeExamplesTest`** — runs the README's dependency-injection example and checks the interface table.
 - **`SensitiveParameterTest`** — fails if a parameter named like a credential lacks `#[\SensitiveParameter]`.
+- **`SensitiveCredentialsTest`** — every string a room configuration can carry, read from the descriptors, is
+  listed as a secret or as harmless, and every secret is refused wherever it can sit. A protocol bump that
+  adds a string, or a new way to reach a secret, fails here.
 - **`ToolingConfigTest`** — ties `phpstan.neon.dist`'s `phpVersion.min` to composer's `php` constraint and
   `TwirpClient::VERSION` to the newest release in `CHANGELOG.md`, asserts `executionOrder` is never set, and
   guards the mock suite's skip paths.
@@ -141,7 +144,7 @@ packaged under `.claude/skills/` rather than left to be rediscovered:
 
 ## Regenerating the protobuf classes
 
-`bin/generate-protos.sh` pins `PROTOCOL_VERSION` (currently `v1.52.0`) and requires protoc ≥ 36.2. It
+`bin/generate-protos.sh` pins `PROTOCOL_VERSION` (currently `v1.56.0`) and requires protoc ≥ 36.2. It
 computes the transitive import closure itself — `protoc --php_out` does not follow imports, and passing
 only the service protos yields code that compiles and then dies at runtime — injects `php_namespace` and
 `php_metadata_namespace` per proto package, and swaps a staging directory into place only once the whole

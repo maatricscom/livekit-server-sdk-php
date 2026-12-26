@@ -40,7 +40,7 @@ class SIPOutboundConfig extends \Google\Protobuf\Internal\Message
      */
     protected $auth_username = '';
     /**
-     * Generated from protobuf field <code>string auth_password = 4 [(.logger.sensitivity) = SENSITIVITY_SECRET];</code>
+     * Generated from protobuf field <code>string auth_password = 4 [(.logger.sensitivity) = SENSITIVITY_SECRET, (.exposure.hide) = HIDE_AGENT_TOOLS];</code>
      */
     protected $auth_password = '';
     /**
@@ -203,7 +203,7 @@ class SIPOutboundConfig extends \Google\Protobuf\Internal\Message
     }
 
     /**
-     * Generated from protobuf field <code>string auth_password = 4 [(.logger.sensitivity) = SENSITIVITY_SECRET];</code>
+     * Generated from protobuf field <code>string auth_password = 4 [(.logger.sensitivity) = SENSITIVITY_SECRET, (.exposure.hide) = HIDE_AGENT_TOOLS];</code>
      * @return string
      */
     public function getAuthPassword()
@@ -212,7 +212,7 @@ class SIPOutboundConfig extends \Google\Protobuf\Internal\Message
     }
 
     /**
-     * Generated from protobuf field <code>string auth_password = 4 [(.logger.sensitivity) = SENSITIVITY_SECRET];</code>
+     * Generated from protobuf field <code>string auth_password = 4 [(.logger.sensitivity) = SENSITIVITY_SECRET, (.exposure.hide) = HIDE_AGENT_TOOLS];</code>
      * @param string $var
      * @return $this
      */

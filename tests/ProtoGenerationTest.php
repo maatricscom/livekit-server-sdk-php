@@ -190,7 +190,7 @@ final class ProtoGenerationTest extends TestCase
      */
     private static function generatedFiles(): iterable
     {
-        // Both generated roots. Scanning only src/Proto would leave the 16
+        // Both generated roots. Scanning only src/Proto would leave the
         // descriptor files unchecked, and the checks above would still pass --
         // metadata/ happens to call no GPBUtil helpers, so its absence was
         // invisible until a hand-written file was planted there and not caught.

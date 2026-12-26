@@ -19,8 +19,6 @@ class UpdateWorkerStatus extends \Google\Protobuf\Internal\Message
      */
     protected $status = null;
     /**
-     * optional string metadata = 2 [deprecated=true];
-     *
      * Generated from protobuf field <code>float load = 3;</code>
      */
     protected $load = 0.0;
@@ -28,6 +26,19 @@ class UpdateWorkerStatus extends \Google\Protobuf\Internal\Message
      * Generated from protobuf field <code>uint32 job_count = 4;</code>
      */
     protected $job_count = 0;
+    /**
+     * worker wants no new streams; existing streams run to completion
+     *
+     * Generated from protobuf field <code>bool draining = 5;</code>
+     */
+    protected $draining = false;
+    /**
+     * monotonic per registration; status updates may interleave across connections
+     * and a stale report must not regress newer state
+     *
+     * Generated from protobuf field <code>uint64 seq = 6;</code>
+     */
+    protected $seq = 0;
 
     /**
      * Constructor.
@@ -37,8 +48,12 @@ class UpdateWorkerStatus extends \Google\Protobuf\Internal\Message
      *
      *     @type int $status
      *     @type float $load
-     *           optional string metadata = 2 [deprecated=true];
      *     @type int $job_count
+     *     @type bool $draining
+     *           worker wants no new streams; existing streams run to completion
+     *     @type int|string $seq
+     *           monotonic per registration; status updates may interleave across connections
+     *           and a stale report must not regress newer state
      * }
      */
     public function __construct($data = null)
@@ -80,8 +95,6 @@ class UpdateWorkerStatus extends \Google\Protobuf\Internal\Message
     }
 
     /**
-     * optional string metadata = 2 [deprecated=true];
-     *
      * Generated from protobuf field <code>float load = 3;</code>
      * @return float
      */
@@ -91,8 +104,6 @@ class UpdateWorkerStatus extends \Google\Protobuf\Internal\Message
     }
 
     /**
-     * optional string metadata = 2 [deprecated=true];
-     *
      * Generated from protobuf field <code>float load = 3;</code>
      * @param float $var
      * @return $this
@@ -122,6 +133,59 @@ class UpdateWorkerStatus extends \Google\Protobuf\Internal\Message
     {
         GPBUtil::checkUint32($var);
         $this->job_count = $var;
+
+        return $this;
+    }
+
+    /**
+     * worker wants no new streams; existing streams run to completion
+     *
+     * Generated from protobuf field <code>bool draining = 5;</code>
+     * @return bool
+     */
+    public function getDraining()
+    {
+        return $this->draining;
+    }
+
+    /**
+     * worker wants no new streams; existing streams run to completion
+     *
+     * Generated from protobuf field <code>bool draining = 5;</code>
+     * @param bool $var
+     * @return $this
+     */
+    public function setDraining(bool $var)
+    {
+        $this->draining = $var;
+
+        return $this;
+    }
+
+    /**
+     * monotonic per registration; status updates may interleave across connections
+     * and a stale report must not regress newer state
+     *
+     * Generated from protobuf field <code>uint64 seq = 6;</code>
+     * @return int|string
+     */
+    public function getSeq()
+    {
+        return $this->seq;
+    }
+
+    /**
+     * monotonic per registration; status updates may interleave across connections
+     * and a stale report must not regress newer state
+     *
+     * Generated from protobuf field <code>uint64 seq = 6;</code>
+     * @param int|string $var
+     * @return $this
+     */
+    public function setSeq(int|string $var)
+    {
+        GPBUtil::checkUint64($var);
+        $this->seq = $var;
 
         return $this;
     }

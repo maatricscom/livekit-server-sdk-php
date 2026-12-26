@@ -79,6 +79,8 @@ class SignalResponse extends \Google\Protobuf\Internal\Message
      *           Sent in response to `UnpublishDataTrackRequest` or SFU-initiated unpublish.
      *     @type \LiveKit\Proto\DataTrackSubscriberHandles $data_track_subscriber_handles
      *           Sent to data track subscribers to provide mapping from track SIDs to handles.
+     *     @type \LiveKit\Proto\DataTrackDemandUpdate $data_track_demand_update
+     *           Sent to data track publisher to indicate a change in demand.
      *     @type \LiveKit\Proto\StoreDataBlobResponse $store_data_blob_response
      *           Sent in response to `StoreDataBlobRequest`.
      *     @type \LiveKit\Proto\GetDataBlobResponse $get_data_blob_response
@@ -516,7 +518,7 @@ class SignalResponse extends \Google\Protobuf\Internal\Message
     /**
      * update the token the client was using, to prevent an active client from using an expired token
      *
-     * Generated from protobuf field <code>string refresh_token = 16;</code>
+     * Generated from protobuf field <code>string refresh_token = 16 [(.logger.sensitivity) = SENSITIVITY_SECRET];</code>
      * @return string
      */
     public function getRefreshToken()
@@ -532,7 +534,7 @@ class SignalResponse extends \Google\Protobuf\Internal\Message
     /**
      * update the token the client was using, to prevent an active client from using an expired token
      *
-     * Generated from protobuf field <code>string refresh_token = 16;</code>
+     * Generated from protobuf field <code>string refresh_token = 16 [(.logger.sensitivity) = SENSITIVITY_SECRET];</code>
      * @param string $var
      * @return $this
      */
@@ -931,6 +933,36 @@ class SignalResponse extends \Google\Protobuf\Internal\Message
     public function setDataTrackSubscriberHandles(\LiveKit\Proto\DataTrackSubscriberHandles|null $var)
     {
         $this->writeOneof(29, $var);
+
+        return $this;
+    }
+
+    /**
+     * Sent to data track publisher to indicate a change in demand.
+     *
+     * Generated from protobuf field <code>.livekit.DataTrackDemandUpdate data_track_demand_update = 32;</code>
+     * @return \LiveKit\Proto\DataTrackDemandUpdate|null
+     */
+    public function getDataTrackDemandUpdate()
+    {
+        return $this->readOneof(32);
+    }
+
+    public function hasDataTrackDemandUpdate()
+    {
+        return $this->hasOneof(32);
+    }
+
+    /**
+     * Sent to data track publisher to indicate a change in demand.
+     *
+     * Generated from protobuf field <code>.livekit.DataTrackDemandUpdate data_track_demand_update = 32;</code>
+     * @param \LiveKit\Proto\DataTrackDemandUpdate $var
+     * @return $this
+     */
+    public function setDataTrackDemandUpdate(\LiveKit\Proto\DataTrackDemandUpdate|null $var)
+    {
+        $this->writeOneof(32, $var);
 
         return $this;
     }

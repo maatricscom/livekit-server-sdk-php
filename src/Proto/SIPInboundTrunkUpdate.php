@@ -31,7 +31,7 @@ class SIPInboundTrunkUpdate extends \Google\Protobuf\Internal\Message
      */
     protected $auth_username = null;
     /**
-     * Generated from protobuf field <code>optional string auth_password = 5 [(.logger.sensitivity) = SENSITIVITY_SECRET];</code>
+     * Generated from protobuf field <code>optional string auth_password = 5 [(.logger.sensitivity) = SENSITIVITY_SECRET, (.exposure.hide) = HIDE_AGENT_TOOLS];</code>
      */
     protected $auth_password = null;
     /**
@@ -206,7 +206,7 @@ class SIPInboundTrunkUpdate extends \Google\Protobuf\Internal\Message
     }
 
     /**
-     * Generated from protobuf field <code>optional string auth_password = 5 [(.logger.sensitivity) = SENSITIVITY_SECRET];</code>
+     * Generated from protobuf field <code>optional string auth_password = 5 [(.logger.sensitivity) = SENSITIVITY_SECRET, (.exposure.hide) = HIDE_AGENT_TOOLS];</code>
      * @return string
      */
     public function getAuthPassword()
@@ -225,7 +225,7 @@ class SIPInboundTrunkUpdate extends \Google\Protobuf\Internal\Message
     }
 
     /**
-     * Generated from protobuf field <code>optional string auth_password = 5 [(.logger.sensitivity) = SENSITIVITY_SECRET];</code>
+     * Generated from protobuf field <code>optional string auth_password = 5 [(.logger.sensitivity) = SENSITIVITY_SECRET, (.exposure.hide) = HIDE_AGENT_TOOLS];</code>
      * @param string $var
      * @return $this
      */

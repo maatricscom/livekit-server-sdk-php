@@ -1355,10 +1355,10 @@ final class SipClientTest extends TwirpTestCase
         );
     }
 
-    public function testTheClientImplementsEveryLiveRpcAndNoDeletedOne(): void
+    public function testTheClientImplementsTheseRpcsAndNoDeletedOne(): void
     {
         $expected = [
-            // 16 live rpcs of livekit.SIP
+            // 16 of the 19 live rpcs of livekit.SIP; the three for sensitive input have no method yet
             'listSipTrunk',
             'createSipInboundTrunk',
             'createSipOutboundTrunk',

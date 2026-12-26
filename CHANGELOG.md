@@ -2,8 +2,34 @@
 
 All notable changes to this project are documented in this file.
 
-The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres
-to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
+The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project
+adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
+
+## [Unreleased]: 0.4.0
+
+The generated classes now come from `livekit/protocol` **v1.56.0**, up from v1.52.0. No class, method or field
+was removed, and no call in this package changed. One generated constant has a new value,
+`DataTrackExtensionID::DTEI_PARTICIPANT_SID`, which nothing here sends.
+
+### Security
+
+- `AccessToken::toJwt()` refuses a credential in the three egress configurations v1.56.0 adds to a room
+  configuration: `room_egress`, `participant_egress` and `track_egress`. They take the same storage secrets
+  and stream URLs as the older three, and LiveKit's Go SDK does not check them.
+
+### Added
+
+- `WebhookEventType::AgentJobPending`, for the `agent_job_pending` event.
+
+### Changed
+
+- A webhook about a cancelled agent job says `JobStatus::JS_CANCELLED`. The older classes did not know that
+  status and read it as `JS_PENDING`, a job still waiting to start.
+- `playDialtone` is deprecated upstream in favour of a choice of tones, which this package does not offer yet.
+  It still works. What is new is the silenced `E_USER_DEPRECATED` its generated setter raises, which an error
+  handler that logs those will show.
+- `AgentGrant::$databaseAdmin` was removed upstream in v1.54.1, so a LiveKit from then on ignores it. The
+  option stays for one that is older.
 
 ## [Unreleased]
 

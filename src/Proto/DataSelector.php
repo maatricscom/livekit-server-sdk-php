@@ -14,6 +14,18 @@ use Google\Protobuf\RepeatedField;
  */
 class DataSelector extends \Google\Protobuf\Internal\Message
 {
+    /**
+     * Narrows the match to tracks with this name; alone, matches it from any participant
+     *
+     * Generated from protobuf field <code>string track_name = 3;</code>
+     */
+    protected $track_name = '';
+    /**
+     * Drop matching tracks, overriding capture_all and other matches
+     *
+     * Generated from protobuf field <code>bool exclude = 4;</code>
+     */
+    protected $exclude = false;
     protected $match;
 
     /**
@@ -24,6 +36,10 @@ class DataSelector extends \Google\Protobuf\Internal\Message
      *
      *     @type string $track_id
      *     @type string $participant_identity
+     *     @type string $track_name
+     *           Narrows the match to tracks with this name; alone, matches it from any participant
+     *     @type bool $exclude
+     *           Drop matching tracks, overriding capture_all and other matches
      * }
      */
     public function __construct($data = null)
@@ -82,6 +98,57 @@ class DataSelector extends \Google\Protobuf\Internal\Message
     {
         GPBUtil::checkString($var, true);
         $this->writeOneof(2, $var);
+
+        return $this;
+    }
+
+    /**
+     * Narrows the match to tracks with this name; alone, matches it from any participant
+     *
+     * Generated from protobuf field <code>string track_name = 3;</code>
+     * @return string
+     */
+    public function getTrackName()
+    {
+        return $this->track_name;
+    }
+
+    /**
+     * Narrows the match to tracks with this name; alone, matches it from any participant
+     *
+     * Generated from protobuf field <code>string track_name = 3;</code>
+     * @param string $var
+     * @return $this
+     */
+    public function setTrackName(string $var)
+    {
+        GPBUtil::checkString($var, true);
+        $this->track_name = $var;
+
+        return $this;
+    }
+
+    /**
+     * Drop matching tracks, overriding capture_all and other matches
+     *
+     * Generated from protobuf field <code>bool exclude = 4;</code>
+     * @return bool
+     */
+    public function getExclude()
+    {
+        return $this->exclude;
+    }
+
+    /**
+     * Drop matching tracks, overriding capture_all and other matches
+     *
+     * Generated from protobuf field <code>bool exclude = 4;</code>
+     * @param bool $var
+     * @return $this
+     */
+    public function setExclude(bool $var)
+    {
+        $this->exclude = $var;
 
         return $this;
     }

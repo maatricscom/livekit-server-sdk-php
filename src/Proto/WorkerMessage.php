@@ -35,6 +35,8 @@ class WorkerMessage extends \Google\Protobuf\Internal\Message
      *     @type \LiveKit\Proto\WorkerPing $ping
      *     @type \LiveKit\Proto\SimulateJobRequest $simulate_job
      *     @type \LiveKit\Proto\MigrateJobRequest $migrate_job
+     *     @type \LiveKit\Proto\CreateJobTokenRequest $create_job_token
+     *           a running job asks the server to sign an access token for it
      * }
      */
     public function __construct($data = null)
@@ -237,6 +239,36 @@ class WorkerMessage extends \Google\Protobuf\Internal\Message
     public function setMigrateJob(\LiveKit\Proto\MigrateJobRequest|null $var)
     {
         $this->writeOneof(7, $var);
+
+        return $this;
+    }
+
+    /**
+     * a running job asks the server to sign an access token for it
+     *
+     * Generated from protobuf field <code>.livekit.CreateJobTokenRequest create_job_token = 8;</code>
+     * @return \LiveKit\Proto\CreateJobTokenRequest|null
+     */
+    public function getCreateJobToken()
+    {
+        return $this->readOneof(8);
+    }
+
+    public function hasCreateJobToken()
+    {
+        return $this->hasOneof(8);
+    }
+
+    /**
+     * a running job asks the server to sign an access token for it
+     *
+     * Generated from protobuf field <code>.livekit.CreateJobTokenRequest create_job_token = 8;</code>
+     * @param \LiveKit\Proto\CreateJobTokenRequest $var
+     * @return $this
+     */
+    public function setCreateJobToken(\LiveKit\Proto\CreateJobTokenRequest|null $var)
+    {
+        $this->writeOneof(8, $var);
 
         return $this;
     }

@@ -58,6 +58,18 @@ class UpdateTrackSettings extends \Google\Protobuf\Internal\Message
      * Generated from protobuf field <code>uint32 priority = 8;</code>
      */
     protected $priority = 0;
+    /**
+     * Proactive FlexFEC protection for the subscribed video tracks in track_sids.
+     * Ignored for audio tracks, and when the server has downstream FlexFEC
+     * disabled or flexfec-03 was not negotiated with the subscriber.
+     * Unlike the other fields, omitting this keeps the previous setting; the
+     * initial setting is FEC_MODE_DISABLED.
+     * Unknown modes are treated as FEC_MODE_DISABLED; an unknown level is treated
+     * as FEC_LEVEL_UNSPECIFIED.
+     *
+     * Generated from protobuf field <code>optional .livekit.FECProtection fec = 9;</code>
+     */
+    protected $fec = null;
 
     /**
      * Constructor.
@@ -83,6 +95,14 @@ class UpdateTrackSettings extends \Google\Protobuf\Internal\Message
      *              pause the lowest priority tracks
      *           2. when the network is congested, server will assign available bandwidth to
      *              higher priority tracks first. lowest priority tracks can be paused
+     *     @type \LiveKit\Proto\FECProtection $fec
+     *           Proactive FlexFEC protection for the subscribed video tracks in track_sids.
+     *           Ignored for audio tracks, and when the server has downstream FlexFEC
+     *           disabled or flexfec-03 was not negotiated with the subscriber.
+     *           Unlike the other fields, omitting this keeps the previous setting; the
+     *           initial setting is FEC_MODE_DISABLED.
+     *           Unknown modes are treated as FEC_MODE_DISABLED; an unknown level is treated
+     *           as FEC_LEVEL_UNSPECIFIED.
      * }
      */
     public function __construct($data = null)
@@ -272,6 +292,53 @@ class UpdateTrackSettings extends \Google\Protobuf\Internal\Message
     {
         GPBUtil::checkUint32($var);
         $this->priority = $var;
+
+        return $this;
+    }
+
+    /**
+     * Proactive FlexFEC protection for the subscribed video tracks in track_sids.
+     * Ignored for audio tracks, and when the server has downstream FlexFEC
+     * disabled or flexfec-03 was not negotiated with the subscriber.
+     * Unlike the other fields, omitting this keeps the previous setting; the
+     * initial setting is FEC_MODE_DISABLED.
+     * Unknown modes are treated as FEC_MODE_DISABLED; an unknown level is treated
+     * as FEC_LEVEL_UNSPECIFIED.
+     *
+     * Generated from protobuf field <code>optional .livekit.FECProtection fec = 9;</code>
+     * @return \LiveKit\Proto\FECProtection|null
+     */
+    public function getFec()
+    {
+        return $this->fec;
+    }
+
+    public function hasFec()
+    {
+        return isset($this->fec);
+    }
+
+    public function clearFec()
+    {
+        unset($this->fec);
+    }
+
+    /**
+     * Proactive FlexFEC protection for the subscribed video tracks in track_sids.
+     * Ignored for audio tracks, and when the server has downstream FlexFEC
+     * disabled or flexfec-03 was not negotiated with the subscriber.
+     * Unlike the other fields, omitting this keeps the previous setting; the
+     * initial setting is FEC_MODE_DISABLED.
+     * Unknown modes are treated as FEC_MODE_DISABLED; an unknown level is treated
+     * as FEC_LEVEL_UNSPECIFIED.
+     *
+     * Generated from protobuf field <code>optional .livekit.FECProtection fec = 9;</code>
+     * @param \LiveKit\Proto\FECProtection $var
+     * @return $this
+     */
+    public function setFec(\LiveKit\Proto\FECProtection|null $var)
+    {
+        $this->fec = $var;
 
         return $this;
     }

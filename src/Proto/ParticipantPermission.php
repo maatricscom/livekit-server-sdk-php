@@ -78,6 +78,10 @@ class ParticipantPermission extends \Google\Protobuf\Internal\Message
      * Generated from protobuf field <code>bool can_manage_agent_session = 13;</code>
      */
     protected $can_manage_agent_session = false;
+    /**
+     * Generated from protobuf field <code>repeated .livekit.SensitivityClass can_receive_sensitive_data = 14;</code>
+     */
+    private $can_receive_sensitive_data;
 
     /**
      * Constructor.
@@ -107,6 +111,7 @@ class ParticipantPermission extends \Google\Protobuf\Internal\Message
      *           if a participant can subscribe to metrics
      *     @type bool $can_manage_agent_session
      *           if a participant can manage an agent session via RemoteSession (control and access state)
+     *     @type int[] $can_receive_sensitive_data
      * }
      */
     public function __construct($data = null)
@@ -378,6 +383,28 @@ class ParticipantPermission extends \Google\Protobuf\Internal\Message
     public function setCanManageAgentSession(bool $var)
     {
         $this->can_manage_agent_session = $var;
+
+        return $this;
+    }
+
+    /**
+     * Generated from protobuf field <code>repeated .livekit.SensitivityClass can_receive_sensitive_data = 14;</code>
+     * @return RepeatedField<int> one of the values in {@see \LiveKit\Proto\SensitivityClass}
+     */
+    public function getCanReceiveSensitiveData()
+    {
+        return $this->can_receive_sensitive_data;
+    }
+
+    /**
+     * Generated from protobuf field <code>repeated .livekit.SensitivityClass can_receive_sensitive_data = 14;</code>
+     * @param int[] $var one of the values in {@see \LiveKit\Proto\SensitivityClass}
+     * @return $this
+     */
+    public function setCanReceiveSensitiveData(array|RepeatedField $var)
+    {
+        $arr = GPBUtil::checkRepeatedField($var, \Google\Protobuf\Internal\GPBType::ENUM, \LiveKit\Proto\SensitivityClass::class);
+        $this->can_receive_sensitive_data = $arr;
 
         return $this;
     }
