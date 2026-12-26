@@ -181,6 +181,12 @@ final class SensitiveCredentialsTest extends TestCase
             ]))
         )];
 
+        yield 'a participant egress without a secret' => [new RoomConfiguration()->setEgress(
+            new RoomEgress()->setParticipant(new AutoParticipantEgress()->setFileOutputs([
+                new EncodedFileOutput()->setFilepath('f')->setS3(new S3Upload()->setBucket('b')),
+            ]))
+        )];
+
         yield 'a file in the deprecated oneof, without a secret' => [new RoomConfiguration()->setEgress(
             new RoomEgress()->setRoom(new RoomCompositeEgressRequest()->setFile(
                 new EncodedFileOutput()->setFilepath('f')->setS3(new S3Upload()->setBucket('b'))

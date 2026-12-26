@@ -482,7 +482,8 @@ RTMP tunnel, so nothing runs in ordinary CI. This SDK is fully unit-testable.
 - **WebhookReceiver:** fixture body + matching signature; tampered body; wrong key; expired token;
   `Bearer`-prefixed header; clock tolerance.
 - **Service clients:** each method asserts the correct Twirp path, the correct grant in the minted token,
-  and correct option-to-proto mapping.
+  and correct option-to-proto mapping. The mapping has a table of its own that sends every option of every
+  method alone, and reflection over the clients fails it when one is missing.
 - **Against `livekit/test-server`:** a second suite runs in CI against LiveKit's own programmable mock —
   the one every official server SDK tests against. It is what proves the request encoding is one the
   server can read, in both wire formats, and that the grant minted for each RPC satisfies the server's

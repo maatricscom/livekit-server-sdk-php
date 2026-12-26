@@ -6,6 +6,7 @@ namespace LiveKit\Services;
 
 use Google\Protobuf\Internal\Message;
 use LiveKit\Contracts\EgressClientInterface;
+use LiveKit\Enums\ProtoEnum;
 use LiveKit\Grants\VideoGrant;
 use LiveKit\Options\EncodedOutputs;
 use LiveKit\Options\ListEgressOptions;
@@ -18,6 +19,7 @@ use LiveKit\Proto\DirectFileOutput;
 use LiveKit\Proto\EgressInfo;
 use LiveKit\Proto\EncodedFileOutput;
 use LiveKit\Proto\EncodingOptions;
+use LiveKit\Proto\EncodingOptionsPreset;
 use LiveKit\Proto\ImageOutput;
 use LiveKit\Proto\ListEgressRequest;
 use LiveKit\Proto\ListEgressResponse;
@@ -55,7 +57,7 @@ final class EgressClient extends ServiceBase implements EgressClientInterface
         $request->setAudioOnly($options->audioOnly ?? false);
         $request->setVideoOnly($options->videoOnly ?? false);
         $request->setCustomBaseUrl($options->customBaseUrl ?? '');
-        $request->setAudioMixing($options->audioMixing ?? AudioMixing::DEFAULT_MIXING);
+        $request->setAudioMixing(ProtoEnum::check(AudioMixing::class, $options->audioMixing ?? AudioMixing::DEFAULT_MIXING, 'audioMixing'));
         $request->setWebhooks($options->webhooks ?? []);
 
         $this->applyOutputArrays($request, $resolved);
@@ -426,7 +428,7 @@ final class EgressClient extends ServiceBase implements EgressClientInterface
         }
 
         if ($encodingOptions !== null) {
-            $request->setPreset($encodingOptions);
+            $request->setPreset(ProtoEnum::check(EncodingOptionsPreset::class, $encodingOptions, 'encodingOptions'));
         }
     }
 

@@ -222,8 +222,7 @@ are set:
 - `LIVEKIT_API_KEY`
 - `LIVEKIT_API_SECRET`
 
-Point them at a disposable LiveKit project (LiveKit Cloud's free tier or a local `livekit-server` both
-work) and run:
+Point them at a disposable LiveKit project, such as one on LiveKit Cloud's free tier, and run:
 
 ```bash
 LIVEKIT_URL=https://your-project.livekit.cloud \
@@ -231,6 +230,12 @@ LIVEKIT_API_KEY=... \
 LIVEKIT_API_SECRET=... \
 vendor/bin/phpunit --testsuite integration
 ```
+
+A local `livekit-server` runs most of it too, given a Redis to talk to: without one it fails every
+ingress, egress and SIP call instead of saying that it does not have them. Two groups of failures are left
+even then, and neither is the SDK. `ConnectorIntegrationTest` needs LiveKit Cloud, and in
+`ServiceMethodSweepIntegrationTest` some of the calls that start an egress need an egress service, or a
+server recent enough to know them.
 
 Run this, against your own project, before every release. A green unit suite says the SDK's logic is
 self-consistent; a green mock-server run says LiveKit's own mock accepts what this SDK puts on the wire;

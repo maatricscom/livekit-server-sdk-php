@@ -13,12 +13,38 @@ import (
 	"time"
 
 	"github.com/livekit/protocol/auth"
+	"github.com/livekit/protocol/livekit"
 )
 
 func main() {
 	const key, secret = "devkey", "secret-that-is-long-enough-for-hs256"
 
 	canPublish := false
+	yes, no := true, false
+
+	everyVideoGrant := &auth.VideoGrant{
+		RoomCreate:            true,
+		RoomList:              true,
+		RoomRecord:            true,
+		RoomAdmin:             true,
+		RoomJoin:              true,
+		Room:                  "my-room",
+		CanPublish:            &no,
+		CanSubscribe:          &yes,
+		CanPublishData:        &no,
+		CanUpdateOwnMetadata:  &yes,
+		IngressAdmin:          true,
+		Hidden:                true,
+		Recorder:              true,
+		Agent:                 true,
+		CanSubscribeMetrics:   &no,
+		CanManageAgentSession: &yes,
+		DestinationRoom:       "other-room",
+	}
+	everyVideoGrant.SetCanPublishSources([]livekit.TrackSource{
+		livekit.TrackSource_CAMERA,
+		livekit.TrackSource_SCREEN_SHARE_AUDIO,
+	})
 
 	cases := map[string]*auth.AccessToken{
 		"join_room": auth.NewAccessToken(key, secret).
@@ -40,6 +66,25 @@ func main() {
 			SetValidFor(10 * time.Minute).
 			SetVideoGrant(&auth.VideoGrant{}).
 			SetSIPGrant(&auth.SIPGrant{Call: true}),
+
+		// Every claim and every grant field there is. LiveKit ignores a name it does not
+		// know, so one spelled differently in PHP would only be missing its effect.
+		"everything": auth.NewAccessToken(key, secret).
+			SetIdentity("carol").
+			SetName("Carol").
+			SetKind(livekit.ParticipantInfo_AGENT).
+			SetKindDetail(livekit.ParticipantInfo_CLOUD_AGENT, livekit.ParticipantInfo_FORWARDED).
+			SetValidFor(10 * time.Minute).
+			SetVideoGrant(everyVideoGrant).
+			SetSIPGrant(&auth.SIPGrant{Admin: true, Call: true}).
+			SetAgentGrant(&auth.AgentGrant{Admin: true, SimulationAdmin: true, DatabaseAdmin: true, DispatchAdmin: true}).
+			SetInferenceGrant(&auth.InferenceGrant{Perform: true}).
+			SetObservabilityGrant(&auth.ObservabilityGrant{Write: true}).
+			SetMetadata(`{"tier":"gold"}`).
+			SetAttributes(map[string]string{"seat": "3A"}).
+			SetSha256("Zm9vYmFy").
+			SetRoomPreset("my-preset").
+			SetRoomConfig(&livekit.RoomConfiguration{Name: "my-room", EmptyTimeout: 300}),
 	}
 
 	out := map[string]string{}

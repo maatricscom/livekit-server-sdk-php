@@ -26,6 +26,55 @@ final class VideoGrantTest extends TestCase
         );
     }
 
+    /** @return array<string, array{string, \Closure(bool): VideoGrant}> */
+    public static function plainBoolProvider(): array
+    {
+        return [
+            'roomCreate' => ['roomCreate', static fn (bool $v): VideoGrant => new VideoGrant(roomCreate: $v)],
+            'roomList' => ['roomList', static fn (bool $v): VideoGrant => new VideoGrant(roomList: $v)],
+            'roomRecord' => ['roomRecord', static fn (bool $v): VideoGrant => new VideoGrant(roomRecord: $v)],
+            'roomAdmin' => ['roomAdmin', static fn (bool $v): VideoGrant => new VideoGrant(roomAdmin: $v)],
+            'roomJoin' => ['roomJoin', static fn (bool $v): VideoGrant => new VideoGrant(roomJoin: $v)],
+            'ingressAdmin' => ['ingressAdmin', static fn (bool $v): VideoGrant => new VideoGrant(ingressAdmin: $v)],
+            'hidden' => ['hidden', static fn (bool $v): VideoGrant => new VideoGrant(hidden: $v)],
+            'recorder' => ['recorder', static fn (bool $v): VideoGrant => new VideoGrant(recorder: $v)],
+            'agent' => ['agent', static fn (bool $v): VideoGrant => new VideoGrant(agent: $v)],
+        ];
+    }
+
+    /**
+     * Each on its own, because a grant written under a neighbour's name is a permission
+     * nobody asked for and the one that was asked for missing.
+     *
+     * @param \Closure(bool): VideoGrant $make
+     */
+    #[DataProvider('plainBoolProvider')]
+    public function test_every_plain_bool_grants_itself_and_nothing_else(string $field, \Closure $make): void
+    {
+        self::assertSame([$field => true], $make(true)->toArray());
+        self::assertSame([], $make(false)->toArray());
+    }
+
+    public function test_blank_and_empty_values_are_omitted(): void
+    {
+        self::assertSame([], new VideoGrant(room: '', canPublishSources: [], destinationRoom: '')->toArray());
+    }
+
+    /**
+     * array_filter() keeps the keys it is given, and json_encode() writes an array with a
+     * gap in it as an object, which LiveKit cannot read as a list of sources.
+     */
+    public function test_sources_that_were_filtered_are_still_a_list(): void
+    {
+        /** @var list<string> $sources what a caller believes it has */
+        $sources = array_filter(['', 'camera', 'microphone'], static fn (string $source): bool => $source !== '');
+
+        self::assertSame(
+            '{"canPublishSources":["camera","microphone"]}',
+            json_encode(new VideoGrant(canPublishSources: $sources)->toArray())
+        );
+    }
+
     /**
      * canPublish and friends are *bool in Go: unset means "the server applies its
      * default" (true for publish/subscribe), while false is an explicit denial.

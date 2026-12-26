@@ -89,7 +89,7 @@ a leak; anything else is:
 ```bash
 php -r 'require "vendor/autoload.php"; $a = new LiveKit\LiveKitAPI();
 printf("rooms:%d ingress:%d egress:%d inbound:%d outbound:%d rules:%d\n",
-  count($a->room->listRooms()), count($a->ingress->listIngress()), count($a->egress->listEgress()),
+  count($a->room->listRooms()), count($a->ingress->listAllIngress()), count($a->egress->listAllEgress()),
   count($a->sip->listSipInboundTrunk()), count($a->sip->listSipOutboundTrunk()),
   count($a->sip->listSipDispatchRule()));'
 ```

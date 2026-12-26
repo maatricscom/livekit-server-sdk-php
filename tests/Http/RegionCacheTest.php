@@ -77,6 +77,18 @@ final class RegionCacheTest extends TestCase
         self::assertSame(['https://new.livekit.cloud'], $cache->get('x.livekit.cloud'));
     }
 
+    public function test_forgetting_drops_one_host_and_leaves_the_others(): void
+    {
+        $cache = $this->cache();
+        $cache->put('a.livekit.cloud', ['https://a1.livekit.cloud'], 60);
+        $cache->put('b.livekit.cloud', ['https://b1.livekit.cloud'], 60);
+
+        $cache->forget('a.livekit.cloud');
+
+        self::assertNull($cache->get('a.livekit.cloud'));
+        self::assertSame(['https://b1.livekit.cloud'], $cache->get('b.livekit.cloud'));
+    }
+
     public function test_clearing_empties_the_cache(): void
     {
         $cache = $this->cache();

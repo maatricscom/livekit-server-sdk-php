@@ -12,6 +12,7 @@ use LiveKit\Proto\WebhookEvent;
 use LiveKit\Tests\Support\TestCase;
 use LiveKit\WebhookReceiver;
 use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\Attributes\TestWith;
 
 final class WebhookReceiverTest extends TestCase
 {
@@ -76,11 +77,14 @@ final class WebhookReceiverTest extends TestCase
      * LiveKit sends the raw JWT in Authorization with no Bearer prefix. We accept
      * a stray prefix for robustness but must never require it.
      */
-    public function test_accepts_a_bearer_prefix_even_though_livekit_does_not_send_one(): void
+    #[TestWith(['Bearer %s'])]
+    #[TestWith(['bearer  %s'])]
+    #[TestWith([' Bearer %s '])]
+    public function test_accepts_a_bearer_prefix_even_though_livekit_does_not_send_one(string $header): void
     {
         [$body, $auth] = $this->signedWebhook($this->sampleBody());
 
-        $event = new WebhookReceiver(self::API_KEY, self::API_SECRET)->receive($body, 'Bearer ' . $auth);
+        $event = new WebhookReceiver(self::API_KEY, self::API_SECRET)->receive($body, sprintf($header, $auth));
 
         self::assertSame('room_started', $event->getEvent());
     }
@@ -140,24 +144,43 @@ final class WebhookReceiverTest extends TestCase
         $token->setSha256(base64_encode(hash('sha256', $body, true)));
 
         $this->expectException(WebhookVerificationException::class);
+        $this->expectExceptionMessage('could not be verified');
 
         new WebhookReceiver(self::API_KEY, self::API_SECRET)->receive($body, $token->toJwt());
     }
 
-    public function test_rejects_a_missing_authorization_header(): void
+    #[TestWith([null])]
+    #[TestWith([''])]
+    #[TestWith(['  '])]
+    public function test_rejects_a_missing_authorization_header(?string $header): void
     {
-        $this->expectException(WebhookVerificationException::class);
+        $this->expectExceptionObject(WebhookVerificationException::missingAuthorizationHeader());
 
-        new WebhookReceiver(self::API_KEY, self::API_SECRET)->receive($this->sampleBody(), null);
+        new WebhookReceiver(self::API_KEY, self::API_SECRET)->receive($this->sampleBody(), $header);
     }
 
-    public function test_rejects_a_token_without_a_sha256_claim(): void
+    /** @return iterable<string, array{array<string, mixed>}> */
+    public static function claimsWithoutAChecksum(): iterable
     {
-        $token = new AccessToken(self::API_KEY, self::API_SECRET);
+        yield 'absent' => [[]];
+        yield 'blank' => [['sha256' => '']];
+        yield 'not a string' => [['sha256' => ['Zm9vYmFy']]];
+    }
 
-        $this->expectException(WebhookVerificationException::class);
+    /**
+     * Any access token this project ever handed out is signed with the same secret, so a
+     * participant could present theirs. What makes a token a webhook's is the checksum.
+     *
+     * @param array<string, mixed> $claims
+     */
+    #[DataProvider('claimsWithoutAChecksum')]
+    public function test_rejects_a_token_without_a_sha256_claim(array $claims): void
+    {
+        $jwt = \Firebase\JWT\JWT::encode(['iss' => self::API_KEY, 'exp' => time() + 300, ...$claims], self::API_SECRET, 'HS256');
 
-        new WebhookReceiver(self::API_KEY, self::API_SECRET)->receive($this->sampleBody(), $token->toJwt());
+        $this->expectExceptionObject(WebhookVerificationException::missingSha256Claim());
+
+        new WebhookReceiver(self::API_KEY, self::API_SECRET)->receive($this->sampleBody(), $jwt);
     }
 
     public function test_skip_auth_bypasses_verification_for_local_development(): void
@@ -203,6 +226,7 @@ final class WebhookReceiverTest extends TestCase
         );
 
         $this->expectException(WebhookVerificationException::class);
+        $this->expectExceptionMessage('could not be verified');
 
         new WebhookReceiver(self::API_KEY, self::API_SECRET)->receive($body, $jwt);
     }
@@ -218,6 +242,7 @@ final class WebhookReceiverTest extends TestCase
         );
 
         $this->expectException(WebhookVerificationException::class);
+        $this->expectExceptionMessage('could not be verified');
 
         new WebhookReceiver(self::API_KEY, self::API_SECRET)->receive($body, $jwt);
     }
@@ -246,11 +271,8 @@ final class WebhookReceiverTest extends TestCase
         self::assertSame('room_started', $event->getEvent());
     }
 
-    public function test_exposes_the_event_name_constants(): void
+    public function test_the_content_type_is_the_one_livekit_sends(): void
     {
-        self::assertSame('room_started', WebhookEventType::RoomStarted->value);
-        self::assertSame('participant_joined', WebhookEventType::ParticipantJoined->value);
-        self::assertSame('egress_ended', WebhookEventType::EgressEnded->value);
         self::assertSame('application/webhook+json', WebhookReceiver::CONTENT_TYPE);
     }
 

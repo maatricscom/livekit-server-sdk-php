@@ -35,6 +35,9 @@ to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   dialling. For the other three it can follow a transfer the provider accepted or a method that ran and
   threw. A region pin is still followed by all of them.
 - The `User-Agent` names the release it comes from. Every release until now called itself 0.1.0.
+- `RoomCompositeOptions::$audioMixing` and a preset in `$encodingOptions` are checked like every other enum.
+  A value LiveKit does not define used to be sent; it is a `ConfigurationException` now, on all four egress
+  calls that take one.
 
 ## [0.3.0] - 2026-09-21
 

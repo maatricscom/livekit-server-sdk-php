@@ -109,6 +109,9 @@ elsewhere:
 
 - **`RpcCoverageTest`** — every service-client method has an `RpcSweepTest` entry, and no entry names a
   method that no longer exists. Derived from `LiveKitAPI` by reflection.
+- **`OptionMappingTest`** — every option of every client method has an entry naming the request field it
+  sets, and is sent alone to prove it. Derived the same way. An enum option is also held to refusing a value
+  its enum does not define.
 - **`ProtoGenerationTest`** — fails if a file in `src/Proto/` or `metadata/` was not written by `protoc`.
 - **`ReadmeCodeBlocksTest`** — parses all 33 PHP blocks in `README.md` and checks every class, named
   argument, constant and resolvable method call exists. Its `FRAGMENTS` map exempts blocks by their first

@@ -19,6 +19,7 @@ use LiveKit\Proto\TokenPagination;
 use LiveKit\Proto\UpdateIngressRequest;
 use LiveKit\Services\IngressClient;
 use LiveKit\Tests\Support\TwirpTestCase;
+use Psr\Http\Message\ResponseInterface;
 
 final class IngressClientTest extends TwirpTestCase
 {
@@ -289,5 +290,60 @@ final class IngressClientTest extends TwirpTestCase
 
         self::assertSame(2, $this->http->requestCount());
         self::assertSame('page-2', $this->decodeRequest(ListIngressRequest::class)->getPageToken()?->getToken());
+    }
+
+    public function testListIngressMakesOneRequestAndHandsTheCursorBack(): void
+    {
+        $this->http->pushResponse($this->page('page-2', 'IN_one'));
+
+        $page = $this->ingressClient()->listIngress(new ListIngressOptions(roomName: 'my-room'));
+
+        self::assertSame(1, $this->http->requestCount(), 'One page means one request.');
+        self::assertCount(1, $page->getItems());
+        self::assertSame('page-2', $page->getNextPageToken()?->getToken(), 'The cursor is the point of this call.');
+    }
+
+    public function testIterateIngressAsksForTheNextPageOnlyWhenTheCallerReachesForIt(): void
+    {
+        // Only one page is queued. MockHttpClient throws when it is asked for a
+        // response it does not have, so an eager second request fails this test
+        // rather than passing it quietly.
+        $this->http->pushResponse($this->page('page-2', 'IN_one', 'IN_two'));
+
+        foreach ($this->ingressClient()->iterateIngress() as $info) {
+            self::assertSame('IN_one', $info->getIngressId());
+
+            break;
+        }
+
+        self::assertSame(1, $this->http->requestCount(), 'Stopping early has to stop the requests too.');
+    }
+
+    public function testListAllIngressStopsWhenTheServerGoesRoundInACircle(): void
+    {
+        // Two cursors that point at each other. Remembering only the last one would not
+        // notice, and the walk would go on until the process died.
+        $this->http->pushResponse($this->page('a', 'IN_1'));
+        $this->http->pushResponse($this->page('b', 'IN_2'));
+        $this->http->pushResponse($this->page('a', 'IN_3'));
+        $this->http->pushResponse($this->page('b', 'IN_4'));
+
+        $items = $this->ingressClient()->listAllIngress();
+
+        self::assertSame(3, $this->http->requestCount(), 'The repeat has to end the walk.');
+        self::assertCount(3, $items, 'What was fetched before the repeat is still returned.');
+    }
+
+    private function ingressClient(): IngressClient
+    {
+        return new IngressClient(self::HOST, self::API_KEY, self::API_SECRET, httpClient: $this->http);
+    }
+
+    private function page(string $nextPageToken, string ...$ingressIds): ResponseInterface
+    {
+        $page = new ListIngressResponse()->setNextPageToken(new TokenPagination()->setToken($nextPageToken));
+        $page->setItems(array_map(static fn (string $id): IngressInfo => new IngressInfo()->setIngressId($id), array_values($ingressIds)));
+
+        return $this->protoResponse($page);
     }
 }

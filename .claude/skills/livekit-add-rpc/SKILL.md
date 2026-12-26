@@ -39,8 +39,9 @@ missed. They are not obstacles; each one exists because something was once forgo
    in both directions — it also fails if an entry names a method that no longer
    exists. It derives the expected list by reflection over `LiveKitAPI`, so a whole new
    client is covered the moment it is wired into the facade.
-4. **A unit test** asserting the Twirp path, the grant in the minted token, and the
-   option-to-proto mapping.
+4. **A unit test** asserting the Twirp path and the grant in the minted token, and an
+   entry in `OptionMappingTest` for every option. It fails until each one is there, and
+   sends the option alone to see that it reaches the field you named and no other.
 5. **The README**, if the method is something a user would reach for. Every PHP block
    there is parsed by `ReadmeCodeBlocksTest`, which checks that every class, named
    argument, constant and resolvable method call exists — so a snippet cannot

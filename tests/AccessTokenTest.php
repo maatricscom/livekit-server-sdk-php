@@ -6,9 +6,14 @@ namespace LiveKit\Tests;
 
 use LiveKit\AccessToken;
 use LiveKit\Exceptions\ConfigurationException;
+use LiveKit\Grants\AgentGrant;
+use LiveKit\Grants\InferenceGrant;
+use LiveKit\Grants\ObservabilityGrant;
 use LiveKit\Grants\SIPGrant;
 use LiveKit\Grants\VideoGrant;
 use LiveKit\Options\AccessTokenOptions;
+use LiveKit\Proto\RoomConfiguration;
+use LiveKit\Proto\TrackSource;
 use LiveKit\Tests\Support\TestCase;
 
 final class AccessTokenTest extends TestCase
@@ -148,6 +153,46 @@ final class AccessTokenTest extends TestCase
         $token->toJwt();
     }
 
+    /**
+     * What `identity: $user->id ?? ''` turns into. A blank identity is no identity: the
+     * join is refused here, and a token that needs none does not carry a blank `sub`.
+     */
+    public function test_a_blank_identity_is_no_identity(): void
+    {
+        $token = new AccessToken(self::API_KEY, self::API_SECRET, new AccessTokenOptions(identity: ''));
+        $token->addGrant(new VideoGrant(roomList: true));
+
+        self::assertArrayNotHasKey('sub', $this->decodeJwtPayload($token->toJwt()));
+
+        $token->addGrant(new VideoGrant(roomJoin: true, room: 'my-room'));
+
+        $this->expectException(ConfigurationException::class);
+        $this->expectExceptionMessageMatches('/identity/i');
+
+        $token->toJwt();
+    }
+
+    public function test_the_setters_replace_what_the_options_said(): void
+    {
+        $token = new AccessToken(self::API_KEY, self::API_SECRET, new AccessTokenOptions(
+            identity: 'alice',
+            ttl: '6h',
+            roomConfig: new RoomConfiguration()->setName('from-the-options'),
+        ));
+
+        $token->setIdentity('bob')
+            ->setTtl('10m')
+            ->setRoomConfig(new RoomConfiguration()->setName('from-the-setter'));
+
+        $claims = $this->decodeJwtPayload($token->toJwt());
+
+        self::assertSame('bob', $claims['sub']);
+        self::assertSame(['name' => 'from-the-setter'], $claims['roomConfig']);
+        self::assertIsInt($claims['exp']);
+        self::assertIsInt($claims['nbf']);
+        self::assertSame(600, $claims['exp'] - $claims['nbf']);
+    }
+
     public function test_does_not_require_an_identity_for_server_api_tokens(): void
     {
         $token = new AccessToken(self::API_KEY, self::API_SECRET);
@@ -183,6 +228,26 @@ final class AccessTokenTest extends TestCase
         });
     }
 
+    /** @return iterable<string, array{string|null, string|null}> */
+    public static function halfCredentials(): iterable
+    {
+        yield 'a key without its secret' => [self::API_KEY, null];
+        yield 'a secret without its key' => [null, self::API_SECRET];
+        yield 'a key with a blank secret' => [self::API_KEY, ''];
+        yield 'a blank key with its secret' => ['', self::API_SECRET];
+    }
+
+    #[\PHPUnit\Framework\Attributes\DataProvider('halfCredentials')]
+    public function test_half_a_credential_is_a_missing_one(?string $apiKey, ?string $apiSecret): void
+    {
+        // Blank in the environment counts as unset there too.
+        $this->withEnv(['LIVEKIT_API_KEY' => '', 'LIVEKIT_API_SECRET' => ''], function () use ($apiKey, $apiSecret): void {
+            $this->expectExceptionObject(ConfigurationException::missingCredentials());
+
+            new AccessToken($apiKey, $apiSecret);
+        });
+    }
+
     /**
      * firebase/php-jwt v7 throws a bare DomainException for short HMAC keys.
      * We convert it into an SDK error that names the requirement.
@@ -193,6 +258,13 @@ final class AccessTokenTest extends TestCase
         $this->expectExceptionMessageMatches('/at least 32 bytes/');
 
         new AccessToken('key', 'too-short');
+    }
+
+    public function test_a_secret_of_exactly_32_bytes_is_long_enough(): void
+    {
+        $token = new AccessToken('key', str_repeat('s', 32));
+
+        self::assertSame('key', $this->decodeJwtPayload($token->toJwt())['iss']);
     }
 
     public function test_carries_participant_metadata_and_attributes(): void
@@ -266,6 +338,46 @@ final class AccessTokenTest extends TestCase
                 $token = new AccessToken($key, $secret, new AccessTokenOptions(ttl: 600));
 
                 return $token->addGrant(new VideoGrant())->addSipGrant(new SIPGrant(call: true));
+            }],
+            'everything' => ['everything', static function () use ($key, $secret): AccessToken {
+                $token = new AccessToken($key, $secret, new AccessTokenOptions(
+                    identity: 'carol',
+                    name: 'Carol',
+                    ttl: 600,
+                    metadata: '{"tier":"gold"}',
+                    attributes: ['seat' => '3A'],
+                    kind: 'agent',
+                    kindDetails: ['cloud_agent', 'forwarded'],
+                    roomPreset: 'my-preset',
+                    roomConfig: new RoomConfiguration()->setName('my-room')->setEmptyTimeout(300),
+                ));
+
+                return $token
+                    ->addGrant(new VideoGrant(
+                        roomCreate: true,
+                        roomList: true,
+                        roomRecord: true,
+                        roomAdmin: true,
+                        roomJoin: true,
+                        room: 'my-room',
+                        canPublish: false,
+                        canSubscribe: true,
+                        canPublishData: false,
+                        canPublishSources: [TrackSource::CAMERA, TrackSource::SCREEN_SHARE_AUDIO],
+                        canUpdateOwnMetadata: true,
+                        ingressAdmin: true,
+                        hidden: true,
+                        recorder: true,
+                        agent: true,
+                        canSubscribeMetrics: false,
+                        canManageAgentSession: true,
+                        destinationRoom: 'other-room',
+                    ))
+                    ->addSipGrant(new SIPGrant(admin: true, call: true))
+                    ->addAgentGrant(new AgentGrant(admin: true, simulationAdmin: true, databaseAdmin: true, dispatchAdmin: true))
+                    ->addInferenceGrant(new InferenceGrant(perform: true))
+                    ->addObservabilityGrant(new ObservabilityGrant(write: true))
+                    ->setSha256('Zm9vYmFy');
             }],
         ];
     }

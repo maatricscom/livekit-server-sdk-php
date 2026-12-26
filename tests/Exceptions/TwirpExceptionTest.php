@@ -10,6 +10,7 @@ use LiveKit\Exceptions\TwirpErrorCode;
 use LiveKit\Exceptions\TwirpException;
 use LiveKit\Tests\Support\TestCase;
 use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\Attributes\TestWith;
 
 final class TwirpExceptionTest extends TestCase
 {
@@ -72,8 +73,10 @@ final class TwirpExceptionTest extends TestCase
     /** @return iterable<string, array{int, string}> */
     public static function intermediaryStatuses(): iterable
     {
+        yield '300, where redirects begin' => [300, TwirpErrorCode::INTERNAL];
         yield '301 moved' => [301, TwirpErrorCode::INTERNAL];
         yield '302 found' => [302, TwirpErrorCode::INTERNAL];
+        yield '399, where they end' => [399, TwirpErrorCode::INTERNAL];
         yield '400 bad request' => [400, TwirpErrorCode::INTERNAL];
         yield '401 unauthorized' => [401, TwirpErrorCode::UNAUTHENTICATED];
         yield '403 forbidden' => [403, TwirpErrorCode::PERMISSION_DENIED];
@@ -108,16 +111,51 @@ final class TwirpExceptionTest extends TestCase
         self::assertStringContainsString('Service Unavailable', $exception->getMeta()['body'] ?? '');
     }
 
-    public function test_a_redirect_reports_where_it_pointed_rather_than_its_body(): void
+    #[TestWith([300])]
+    #[TestWith([302])]
+    #[TestWith([399])]
+    public function test_a_redirect_reports_where_it_pointed_rather_than_its_body(int $status): void
     {
         // Twirp only speaks POST, so a redirect is always an intermediary. Where it
         // pointed is the useful part; the body of a 302 rarely says anything.
-        $exception = TwirpException::fromResponse(302, '', 'https://elsewhere.example.com/');
+        $exception = TwirpException::fromResponse($status, '', 'https://elsewhere.example.com/');
 
         self::assertSame(TwirpErrorCode::INTERNAL, $exception->getTwirpCode());
         self::assertSame('https://elsewhere.example.com/', $exception->getMeta()['location'] ?? null);
         self::assertArrayNotHasKey('body', $exception->getMeta());
         self::assertStringContainsString('elsewhere.example.com', $exception->getMessage());
+    }
+
+    /** JSON, and not an envelope: `code` is what makes it one. */
+    #[TestWith(['{"msg":"no code"}'])]
+    #[TestWith(['{"code":null}'])]
+    #[TestWith(['[]'])]
+    #[TestWith(['"unavailable"'])]
+    #[TestWith(['503'])]
+    #[TestWith(['null'])]
+    public function test_json_that_is_no_envelope_is_an_intermediary_too(string $body): void
+    {
+        $exception = TwirpException::fromResponse(503, $body);
+
+        self::assertSame(TwirpErrorCode::UNAVAILABLE, $exception->getTwirpCode());
+        self::assertSame($body, $exception->getMeta()['body'] ?? null);
+    }
+
+    /**
+     * An error in the error would replace what went wrong with something about JSON, so an
+     * envelope that is not quite right gives up what it can.
+     *
+     * @param array<string, string> $meta
+     */
+    #[TestWith(['{"code":"internal","msg":"boom","meta":"not an object"}', []])]
+    #[TestWith(['{"code":"internal","msg":"boom","meta":["a","list"]}', []])]
+    #[TestWith(['{"code":"internal","msg":"boom","meta":{"a":"kept","b":7,"c":["dropped"],"d":null}}', ['a' => 'kept', 'b' => '7']])]
+    public function test_metadata_that_is_not_strings_is_kept_where_it_can_be(string $body, array $meta): void
+    {
+        $exception = TwirpException::fromResponse(500, $body);
+
+        self::assertSame('boom', $exception->getMessage());
+        self::assertSame($meta, $exception->getMeta());
     }
 
     public function test_a_real_twirp_envelope_is_not_marked_as_intermediary(): void
@@ -131,7 +169,29 @@ final class TwirpExceptionTest extends TestCase
 
     public function test_the_code_vocabulary_matches_the_spec(): void
     {
-        self::assertCount(18, TwirpErrorCode::all());
+        // In the order the class declares them, so a value under the wrong name shows too.
+        self::assertSame([
+            'canceled',
+            'unknown',
+            'invalid_argument',
+            'malformed',
+            'deadline_exceeded',
+            'not_found',
+            'bad_route',
+            'already_exists',
+            'permission_denied',
+            'unauthenticated',
+            'resource_exhausted',
+            'failed_precondition',
+            'aborted',
+            'out_of_range',
+            'unimplemented',
+            'internal',
+            'unavailable',
+            'dataloss',
+        ], TwirpErrorCode::all());
+        self::assertSame('http_error_from_intermediary', TwirpErrorCode::META_FROM_INTERMEDIARY);
+
         self::assertTrue(TwirpErrorCode::isValid('not_found'));
         self::assertFalse(TwirpErrorCode::isValid('notfound'));
 

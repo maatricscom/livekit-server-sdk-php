@@ -1076,6 +1076,22 @@ final class SipClientTest extends TwirpTestCase
         );
     }
 
+    /** A caller who lets it ring for a minute must not be cut off after the default half. */
+    public function testCreateSipParticipantOutlastsTheRingingWindowTheCallerAskedFor(): void
+    {
+        $this->http->pushResponse($this->protoResponse(new SIPParticipantInfo()));
+
+        $this->client->createSipParticipant(
+            'ST_outbound',
+            '+15105550123',
+            'my-room',
+            new CreateSipParticipantOptions(ringingTimeout: 60, waitUntilAnswered: true),
+        );
+
+        self::assertSame(60, (int) $this->decodeRequest(CreateSIPParticipantRequest::class)->getRingingTimeout()?->getSeconds());
+        self::assertSame('62000', $this->http->lastRequest()->getHeaderLine('X-Twirp-Timeout-Ms'));
+    }
+
     public function testCreateSipParticipantLeavesTheRingingWindowUnsetWhenNotWaiting(): void
     {
         $this->http->pushResponse($this->protoResponse(new SIPParticipantInfo()));
