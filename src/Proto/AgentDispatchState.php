@@ -29,6 +29,10 @@ class AgentDispatchState extends \Google\Protobuf\Internal\Message
      * Generated from protobuf field <code>int64 deleted_at = 3;</code>
      */
     protected $deleted_at = 0;
+    /**
+     * Generated from protobuf field <code>.livekit.AgentDispatchTrigger trigger = 4;</code>
+     */
+    protected $trigger = 0;
 
     /**
      * Constructor.
@@ -41,6 +45,7 @@ class AgentDispatchState extends \Google\Protobuf\Internal\Message
      *           For dispatches of type JT_PUBLISHER, there will be 1 per publisher.
      *     @type int|string $created_at
      *     @type int|string $deleted_at
+     *     @type int $trigger
      * }
      */
     public function __construct($data = null)
@@ -117,6 +122,28 @@ class AgentDispatchState extends \Google\Protobuf\Internal\Message
     {
         GPBUtil::checkInt64($var);
         $this->deleted_at = $var;
+
+        return $this;
+    }
+
+    /**
+     * Generated from protobuf field <code>.livekit.AgentDispatchTrigger trigger = 4;</code>
+     * @return int one of the values in {@see \LiveKit\Proto\AgentDispatchTrigger}
+     */
+    public function getTrigger()
+    {
+        return $this->trigger;
+    }
+
+    /**
+     * Generated from protobuf field <code>.livekit.AgentDispatchTrigger trigger = 4;</code>
+     * @param int $var one of the values in {@see \LiveKit\Proto\AgentDispatchTrigger}
+     * @return $this
+     */
+    public function setTrigger(int $var)
+    {
+        GPBUtil::checkEnum($var, \LiveKit\Proto\AgentDispatchTrigger::class);
+        $this->trigger = $var;
 
         return $this;
     }

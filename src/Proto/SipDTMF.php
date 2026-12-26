@@ -15,11 +15,11 @@ use Google\Protobuf\RepeatedField;
 class SipDTMF extends \Google\Protobuf\Internal\Message
 {
     /**
-     * Generated from protobuf field <code>uint32 code = 3;</code>
+     * Generated from protobuf field <code>uint32 code = 3 [(.logger.sensitivity) = SENSITIVITY_SECRET];</code>
      */
     protected $code = 0;
     /**
-     * Generated from protobuf field <code>string digit = 4;</code>
+     * Generated from protobuf field <code>string digit = 4 [(.logger.sensitivity) = SENSITIVITY_SECRET];</code>
      */
     protected $digit = '';
 
@@ -40,7 +40,7 @@ class SipDTMF extends \Google\Protobuf\Internal\Message
     }
 
     /**
-     * Generated from protobuf field <code>uint32 code = 3;</code>
+     * Generated from protobuf field <code>uint32 code = 3 [(.logger.sensitivity) = SENSITIVITY_SECRET];</code>
      * @return int
      */
     public function getCode()
@@ -49,7 +49,7 @@ class SipDTMF extends \Google\Protobuf\Internal\Message
     }
 
     /**
-     * Generated from protobuf field <code>uint32 code = 3;</code>
+     * Generated from protobuf field <code>uint32 code = 3 [(.logger.sensitivity) = SENSITIVITY_SECRET];</code>
      * @param int $var
      * @return $this
      */
@@ -62,7 +62,7 @@ class SipDTMF extends \Google\Protobuf\Internal\Message
     }
 
     /**
-     * Generated from protobuf field <code>string digit = 4;</code>
+     * Generated from protobuf field <code>string digit = 4 [(.logger.sensitivity) = SENSITIVITY_SECRET];</code>
      * @return string
      */
     public function getDigit()
@@ -71,7 +71,7 @@ class SipDTMF extends \Google\Protobuf\Internal\Message
     }
 
     /**
-     * Generated from protobuf field <code>string digit = 4;</code>
+     * Generated from protobuf field <code>string digit = 4 [(.logger.sensitivity) = SENSITIVITY_SECRET];</code>
      * @param string $var
      * @return $this
      */

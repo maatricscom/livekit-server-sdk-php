@@ -3,7 +3,7 @@
 // Emits reference JWTs from livekit/protocol's own auth package, so the PHP
 // implementation can be asserted against the code the server actually runs.
 //
-//	go mod init fixtures && go get github.com/livekit/protocol@v1.52.0
+//	go mod init fixtures && go get github.com/livekit/protocol@v1.56.0
 //	go run bin/generate-jwt-fixtures.go > tests/Fixtures/go-tokens.json
 package main
 
@@ -67,8 +67,9 @@ func main() {
 			SetVideoGrant(&auth.VideoGrant{}).
 			SetSIPGrant(&auth.SIPGrant{Call: true}),
 
-		// Every claim and every grant field there is. LiveKit ignores a name it does not
-		// know, so one spelled differently in PHP would only be missing its effect.
+		// Every claim and every grant field the PHP package shares with LiveKit. LiveKit
+		// ignores a name it does not know, so one spelled differently in PHP would only be
+		// missing its effect.
 		"everything": auth.NewAccessToken(key, secret).
 			SetIdentity("carol").
 			SetName("Carol").
@@ -77,7 +78,7 @@ func main() {
 			SetValidFor(10 * time.Minute).
 			SetVideoGrant(everyVideoGrant).
 			SetSIPGrant(&auth.SIPGrant{Admin: true, Call: true}).
-			SetAgentGrant(&auth.AgentGrant{Admin: true, SimulationAdmin: true, DatabaseAdmin: true, DispatchAdmin: true}).
+			SetAgentGrant(&auth.AgentGrant{Admin: true, SimulationAdmin: true, DispatchAdmin: true}).
 			SetInferenceGrant(&auth.InferenceGrant{Perform: true}).
 			SetObservabilityGrant(&auth.ObservabilityGrant{Write: true}).
 			SetMetadata(`{"tier":"gold"}`).

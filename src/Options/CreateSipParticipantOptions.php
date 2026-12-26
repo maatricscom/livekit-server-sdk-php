@@ -21,6 +21,8 @@ final readonly class CreateSipParticipantOptions
      * @param string|null                $toUserOverride        replaces the user part of the To header only
      * @param array<string, string>|null $participantAttributes attached to the created participant
      * @param string|null                $dtmf                  extension digits; 'w' adds a 0.5s delay
+     * @param bool|null                  $playDialtone          deprecated upstream in favour of a choice of tones, which this
+     *                                                          package does not offer yet; LiveKit plays its ETSI tone for it
      * @param bool|null                  $playRingtone          deprecated upstream; $playDialtone wins when both are set
      * @param array<string, string>|null $headers               SIP X-* headers sent as-is on the INVITE
      * @param int|null                   $includeHeaders        a LiveKit\Proto\SIPHeaderOptions constant

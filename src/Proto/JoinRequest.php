@@ -60,6 +60,12 @@ class JoinRequest extends \Google\Protobuf\Internal\Message
      * Generated from protobuf field <code>.livekit.SyncState sync_state = 10;</code>
      */
     protected $sync_state = null;
+    /**
+     * `timestamp` of the last Pong the client processed before a resume, 0 if not known
+     *
+     * Generated from protobuf field <code>int64 last_pong_timestamp = 11;</code>
+     */
+    protected $last_pong_timestamp = 0;
 
     /**
      * Constructor.
@@ -81,6 +87,8 @@ class JoinRequest extends \Google\Protobuf\Internal\Message
      *     @type int $reconnect_reason
      *     @type string $participant_sid
      *     @type \LiveKit\Proto\SyncState $sync_state
+     *     @type int|string $last_pong_timestamp
+     *           `timestamp` of the last Pong the client processed before a resume, 0 if not known
      * }
      */
     public function __construct($data = null)
@@ -352,6 +360,32 @@ class JoinRequest extends \Google\Protobuf\Internal\Message
     public function setSyncState(\LiveKit\Proto\SyncState|null $var)
     {
         $this->sync_state = $var;
+
+        return $this;
+    }
+
+    /**
+     * `timestamp` of the last Pong the client processed before a resume, 0 if not known
+     *
+     * Generated from protobuf field <code>int64 last_pong_timestamp = 11;</code>
+     * @return int|string
+     */
+    public function getLastPongTimestamp()
+    {
+        return $this->last_pong_timestamp;
+    }
+
+    /**
+     * `timestamp` of the last Pong the client processed before a resume, 0 if not known
+     *
+     * Generated from protobuf field <code>int64 last_pong_timestamp = 11;</code>
+     * @param int|string $var
+     * @return $this
+     */
+    public function setLastPongTimestamp(int|string $var)
+    {
+        GPBUtil::checkInt64($var);
+        $this->last_pong_timestamp = $var;
 
         return $this;
     }

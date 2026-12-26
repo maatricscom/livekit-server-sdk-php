@@ -27,11 +27,18 @@ class TransferSIPParticipantRequest extends \Google\Protobuf\Internal\Message
      */
     protected $transfer_to = '';
     /**
-     * Optionally play dialtone to the SIP participant as an audible indicator of being transferred
+     * Deprecated: use dialtone. Setting play_dialtone is equivalent to SIP_DIALTONE_ETSI when dialtone is unset.
      *
-     * Generated from protobuf field <code>bool play_dialtone = 4;</code>
+     * Generated from protobuf field <code>bool play_dialtone = 4 [deprecated = true];</code>
+     * @deprecated
      */
     protected $play_dialtone = false;
+    /**
+     * Optionally play dialtone to the SIP participant as an audible indicator of being transferred.
+     *
+     * Generated from protobuf field <code>.livekit.SIPDialtone dialtone = 7;</code>
+     */
+    protected $dialtone = 0;
     /**
      * Add the following headers to the REFER SIP request.
      *
@@ -55,7 +62,9 @@ class TransferSIPParticipantRequest extends \Google\Protobuf\Internal\Message
      *     @type string $room_name
      *     @type string $transfer_to
      *     @type bool $play_dialtone
-     *           Optionally play dialtone to the SIP participant as an audible indicator of being transferred
+     *           Deprecated: use dialtone. Setting play_dialtone is equivalent to SIP_DIALTONE_ETSI when dialtone is unset.
+     *     @type int $dialtone
+     *           Optionally play dialtone to the SIP participant as an audible indicator of being transferred.
      *     @type array|\Google\Protobuf\Internal\MapField $headers
      *           Add the following headers to the REFER SIP request.
      *     @type \Google\Protobuf\Duration $ringing_timeout
@@ -135,26 +144,58 @@ class TransferSIPParticipantRequest extends \Google\Protobuf\Internal\Message
     }
 
     /**
-     * Optionally play dialtone to the SIP participant as an audible indicator of being transferred
+     * Deprecated: use dialtone. Setting play_dialtone is equivalent to SIP_DIALTONE_ETSI when dialtone is unset.
      *
-     * Generated from protobuf field <code>bool play_dialtone = 4;</code>
+     * Generated from protobuf field <code>bool play_dialtone = 4 [deprecated = true];</code>
      * @return bool
+     * @deprecated
      */
     public function getPlayDialtone()
     {
+        if ($this->play_dialtone !== false) {
+            @trigger_error('play_dialtone is deprecated.', E_USER_DEPRECATED);
+        }
         return $this->play_dialtone;
     }
 
     /**
-     * Optionally play dialtone to the SIP participant as an audible indicator of being transferred
+     * Deprecated: use dialtone. Setting play_dialtone is equivalent to SIP_DIALTONE_ETSI when dialtone is unset.
      *
-     * Generated from protobuf field <code>bool play_dialtone = 4;</code>
+     * Generated from protobuf field <code>bool play_dialtone = 4 [deprecated = true];</code>
      * @param bool $var
      * @return $this
+     * @deprecated
      */
     public function setPlayDialtone(bool $var)
     {
+        @trigger_error('play_dialtone is deprecated.', E_USER_DEPRECATED);
         $this->play_dialtone = $var;
+
+        return $this;
+    }
+
+    /**
+     * Optionally play dialtone to the SIP participant as an audible indicator of being transferred.
+     *
+     * Generated from protobuf field <code>.livekit.SIPDialtone dialtone = 7;</code>
+     * @return int one of the values in {@see \LiveKit\Proto\SIPDialtone}
+     */
+    public function getDialtone()
+    {
+        return $this->dialtone;
+    }
+
+    /**
+     * Optionally play dialtone to the SIP participant as an audible indicator of being transferred.
+     *
+     * Generated from protobuf field <code>.livekit.SIPDialtone dialtone = 7;</code>
+     * @param int $var one of the values in {@see \LiveKit\Proto\SIPDialtone}
+     * @return $this
+     */
+    public function setDialtone(int $var)
+    {
+        GPBUtil::checkEnum($var, \LiveKit\Proto\SIPDialtone::class);
+        $this->dialtone = $var;
 
         return $this;
     }

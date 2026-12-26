@@ -20,6 +20,13 @@ class MigrateJobRequest extends \Google\Protobuf\Internal\Message
      * Generated from protobuf field <code>repeated string job_ids = 2;</code>
      */
     private $job_ids;
+    /**
+     * the jobs in job_ids as they were assigned, with state.participant_identity
+     * set to the identity the worker accepted them with
+     *
+     * Generated from protobuf field <code>repeated .livekit.Job jobs = 3;</code>
+     */
+    private $jobs;
 
     /**
      * Constructor.
@@ -29,6 +36,9 @@ class MigrateJobRequest extends \Google\Protobuf\Internal\Message
      *
      *     @type string[] $job_ids
      *           string job_id = 1 [deprecated = true];
+     *     @type \LiveKit\Proto\Job[] $jobs
+     *           the jobs in job_ids as they were assigned, with state.participant_identity
+     *           set to the identity the worker accepted them with
      * }
      */
     public function __construct($data = null)
@@ -59,6 +69,34 @@ class MigrateJobRequest extends \Google\Protobuf\Internal\Message
     {
         $arr = GPBUtil::checkRepeatedField($var, \Google\Protobuf\Internal\GPBType::STRING);
         $this->job_ids = $arr;
+
+        return $this;
+    }
+
+    /**
+     * the jobs in job_ids as they were assigned, with state.participant_identity
+     * set to the identity the worker accepted them with
+     *
+     * Generated from protobuf field <code>repeated .livekit.Job jobs = 3;</code>
+     * @return RepeatedField<\LiveKit\Proto\Job>
+     */
+    public function getJobs()
+    {
+        return $this->jobs;
+    }
+
+    /**
+     * the jobs in job_ids as they were assigned, with state.participant_identity
+     * set to the identity the worker accepted them with
+     *
+     * Generated from protobuf field <code>repeated .livekit.Job jobs = 3;</code>
+     * @param \LiveKit\Proto\Job[] $var
+     * @return $this
+     */
+    public function setJobs(array|RepeatedField $var)
+    {
+        $arr = GPBUtil::checkRepeatedField($var, \Google\Protobuf\Internal\GPBType::MESSAGE, \LiveKit\Proto\Job::class);
+        $this->jobs = $arr;
 
         return $this;
     }

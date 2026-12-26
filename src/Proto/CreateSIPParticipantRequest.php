@@ -108,16 +108,23 @@ class CreateSIPParticipantRequest extends \Google\Protobuf\Internal\Message
      */
     protected $dtmf = '';
     /**
-     * Optionally play dialtone in the room as an audible indicator for existing participants. The `play_ringtone` option is deprectated but has the same effect.
+     * Deprecated: use dialtone. Setting play_dialtone (or play_ringtone) is equivalent to SIP_DIALTONE_ETSI when dialtone is unset.
      *
      * Generated from protobuf field <code>bool play_ringtone = 6 [deprecated = true];</code>
      * @deprecated
      */
     protected $play_ringtone = false;
     /**
-     * Generated from protobuf field <code>bool play_dialtone = 13;</code>
+     * Generated from protobuf field <code>bool play_dialtone = 13 [deprecated = true];</code>
+     * @deprecated
      */
     protected $play_dialtone = false;
+    /**
+     * Optionally play dialtone in the room as an audible indicator for existing participants.
+     *
+     * Generated from protobuf field <code>.livekit.SIPDialtone dialtone = 28;</code>
+     */
+    protected $dialtone = 0;
     /**
      * By default the From value (Phone number) is used for participant name/identity (if not set) and added to attributes.
      * If true, a random value for identity will be used and numbers will be omitted from attributes.
@@ -184,11 +191,22 @@ class CreateSIPParticipantRequest extends \Google\Protobuf\Internal\Message
      */
     protected $display_name = null;
     /**
-     * NEXT ID: 28
-     *
      * Generated from protobuf field <code>optional .livekit.Destination destination = 22;</code>
      */
     protected $destination = null;
+    /**
+     * cloud only
+     * LiveKit SIP call ID (SCL_[...]) of a live inbound call in the same project.
+     * This is the ID that LiveKit assigns to the call (sip_call_id on
+     * SIPParticipantInfo), not the SIP Call-ID header from the provider. It is
+     * used for forwarding an inbound call, while keeping the original caller's ID
+     * as the caller ID of this new call.
+     * If sip_from_header is set, its user must match the caller's number. If not,
+     * the caller's number is used.
+     *
+     * Generated from protobuf field <code>string sip_source_call_id = 29 [(.logger.name) = "sipSourceCallID"];</code>
+     */
+    protected $sip_source_call_id = '';
 
     /**
      * Constructor.
@@ -232,8 +250,10 @@ class CreateSIPParticipantRequest extends \Google\Protobuf\Internal\Message
      *           Optionally send following DTMF digits (extension codes) when making a call.
      *           Character 'w' can be used to add a 0.5 sec delay.
      *     @type bool $play_ringtone
-     *           Optionally play dialtone in the room as an audible indicator for existing participants. The `play_ringtone` option is deprectated but has the same effect.
+     *           Deprecated: use dialtone. Setting play_dialtone (or play_ringtone) is equivalent to SIP_DIALTONE_ETSI when dialtone is unset.
      *     @type bool $play_dialtone
+     *     @type int $dialtone
+     *           Optionally play dialtone in the room as an audible indicator for existing participants.
      *     @type bool $hide_phone_number
      *           By default the From value (Phone number) is used for participant name/identity (if not set) and added to attributes.
      *           If true, a random value for identity will be used and numbers will be omitted from attributes.
@@ -261,7 +281,15 @@ class CreateSIPParticipantRequest extends \Google\Protobuf\Internal\Message
      *           2) Empty string: Do not send a display name, which will result in a CNAM lookup downstream.
      *           3) Non-empty: Use the specified value as the display name.
      *     @type \LiveKit\Proto\Destination $destination
-     *           NEXT ID: 28
+     *     @type string $sip_source_call_id
+     *           cloud only
+     *           LiveKit SIP call ID (SCL_[...]) of a live inbound call in the same project.
+     *           This is the ID that LiveKit assigns to the call (sip_call_id on
+     *           SIPParticipantInfo), not the SIP Call-ID header from the provider. It is
+     *           used for forwarding an inbound call, while keeping the original caller's ID
+     *           as the caller ID of this new call.
+     *           If sip_from_header is set, its user must match the caller's number. If not,
+     *           the caller's number is used.
      * }
      */
     public function __construct($data = null)
@@ -683,7 +711,7 @@ class CreateSIPParticipantRequest extends \Google\Protobuf\Internal\Message
     }
 
     /**
-     * Optionally play dialtone in the room as an audible indicator for existing participants. The `play_ringtone` option is deprectated but has the same effect.
+     * Deprecated: use dialtone. Setting play_dialtone (or play_ringtone) is equivalent to SIP_DIALTONE_ETSI when dialtone is unset.
      *
      * Generated from protobuf field <code>bool play_ringtone = 6 [deprecated = true];</code>
      * @return bool
@@ -698,7 +726,7 @@ class CreateSIPParticipantRequest extends \Google\Protobuf\Internal\Message
     }
 
     /**
-     * Optionally play dialtone in the room as an audible indicator for existing participants. The `play_ringtone` option is deprectated but has the same effect.
+     * Deprecated: use dialtone. Setting play_dialtone (or play_ringtone) is equivalent to SIP_DIALTONE_ETSI when dialtone is unset.
      *
      * Generated from protobuf field <code>bool play_ringtone = 6 [deprecated = true];</code>
      * @param bool $var
@@ -714,22 +742,54 @@ class CreateSIPParticipantRequest extends \Google\Protobuf\Internal\Message
     }
 
     /**
-     * Generated from protobuf field <code>bool play_dialtone = 13;</code>
+     * Generated from protobuf field <code>bool play_dialtone = 13 [deprecated = true];</code>
      * @return bool
+     * @deprecated
      */
     public function getPlayDialtone()
     {
+        if ($this->play_dialtone !== false) {
+            @trigger_error('play_dialtone is deprecated.', E_USER_DEPRECATED);
+        }
         return $this->play_dialtone;
     }
 
     /**
-     * Generated from protobuf field <code>bool play_dialtone = 13;</code>
+     * Generated from protobuf field <code>bool play_dialtone = 13 [deprecated = true];</code>
      * @param bool $var
      * @return $this
+     * @deprecated
      */
     public function setPlayDialtone(bool $var)
     {
+        @trigger_error('play_dialtone is deprecated.', E_USER_DEPRECATED);
         $this->play_dialtone = $var;
+
+        return $this;
+    }
+
+    /**
+     * Optionally play dialtone in the room as an audible indicator for existing participants.
+     *
+     * Generated from protobuf field <code>.livekit.SIPDialtone dialtone = 28;</code>
+     * @return int one of the values in {@see \LiveKit\Proto\SIPDialtone}
+     */
+    public function getDialtone()
+    {
+        return $this->dialtone;
+    }
+
+    /**
+     * Optionally play dialtone in the room as an audible indicator for existing participants.
+     *
+     * Generated from protobuf field <code>.livekit.SIPDialtone dialtone = 28;</code>
+     * @param int $var one of the values in {@see \LiveKit\Proto\SIPDialtone}
+     * @return $this
+     */
+    public function setDialtone(int $var)
+    {
+        GPBUtil::checkEnum($var, \LiveKit\Proto\SIPDialtone::class);
+        $this->dialtone = $var;
 
         return $this;
     }
@@ -1043,8 +1103,6 @@ class CreateSIPParticipantRequest extends \Google\Protobuf\Internal\Message
     }
 
     /**
-     * NEXT ID: 28
-     *
      * Generated from protobuf field <code>optional .livekit.Destination destination = 22;</code>
      * @return \LiveKit\Proto\Destination|null
      */
@@ -1064,8 +1122,6 @@ class CreateSIPParticipantRequest extends \Google\Protobuf\Internal\Message
     }
 
     /**
-     * NEXT ID: 28
-     *
      * Generated from protobuf field <code>optional .livekit.Destination destination = 22;</code>
      * @param \LiveKit\Proto\Destination $var
      * @return $this
@@ -1073,6 +1129,46 @@ class CreateSIPParticipantRequest extends \Google\Protobuf\Internal\Message
     public function setDestination(\LiveKit\Proto\Destination|null $var)
     {
         $this->destination = $var;
+
+        return $this;
+    }
+
+    /**
+     * cloud only
+     * LiveKit SIP call ID (SCL_[...]) of a live inbound call in the same project.
+     * This is the ID that LiveKit assigns to the call (sip_call_id on
+     * SIPParticipantInfo), not the SIP Call-ID header from the provider. It is
+     * used for forwarding an inbound call, while keeping the original caller's ID
+     * as the caller ID of this new call.
+     * If sip_from_header is set, its user must match the caller's number. If not,
+     * the caller's number is used.
+     *
+     * Generated from protobuf field <code>string sip_source_call_id = 29 [(.logger.name) = "sipSourceCallID"];</code>
+     * @return string
+     */
+    public function getSipSourceCallId()
+    {
+        return $this->sip_source_call_id;
+    }
+
+    /**
+     * cloud only
+     * LiveKit SIP call ID (SCL_[...]) of a live inbound call in the same project.
+     * This is the ID that LiveKit assigns to the call (sip_call_id on
+     * SIPParticipantInfo), not the SIP Call-ID header from the provider. It is
+     * used for forwarding an inbound call, while keeping the original caller's ID
+     * as the caller ID of this new call.
+     * If sip_from_header is set, its user must match the caller's number. If not,
+     * the caller's number is used.
+     *
+     * Generated from protobuf field <code>string sip_source_call_id = 29 [(.logger.name) = "sipSourceCallID"];</code>
+     * @param string $var
+     * @return $this
+     */
+    public function setSipSourceCallId(string $var)
+    {
+        GPBUtil::checkString($var, true);
+        $this->sip_source_call_id = $var;
 
         return $this;
     }

@@ -17,7 +17,7 @@ class GCPUpload extends \Google\Protobuf\Internal\Message
     /**
      * service account credentials serialized in JSON "credentials.json"
      *
-     * Generated from protobuf field <code>string credentials = 1 [(.logger.sensitivity) = SENSITIVITY_SECRET];</code>
+     * Generated from protobuf field <code>string credentials = 1 [(.logger.sensitivity) = SENSITIVITY_SECRET, (.exposure.hide) = HIDE_AGENT_TOOLS];</code>
      */
     protected $credentials = '';
     /**
@@ -50,7 +50,7 @@ class GCPUpload extends \Google\Protobuf\Internal\Message
     /**
      * service account credentials serialized in JSON "credentials.json"
      *
-     * Generated from protobuf field <code>string credentials = 1 [(.logger.sensitivity) = SENSITIVITY_SECRET];</code>
+     * Generated from protobuf field <code>string credentials = 1 [(.logger.sensitivity) = SENSITIVITY_SECRET, (.exposure.hide) = HIDE_AGENT_TOOLS];</code>
      * @return string
      */
     public function getCredentials()
@@ -61,7 +61,7 @@ class GCPUpload extends \Google\Protobuf\Internal\Message
     /**
      * service account credentials serialized in JSON "credentials.json"
      *
-     * Generated from protobuf field <code>string credentials = 1 [(.logger.sensitivity) = SENSITIVITY_SECRET];</code>
+     * Generated from protobuf field <code>string credentials = 1 [(.logger.sensitivity) = SENSITIVITY_SECRET, (.exposure.hide) = HIDE_AGENT_TOOLS];</code>
      * @param string $var
      * @return $this
      */

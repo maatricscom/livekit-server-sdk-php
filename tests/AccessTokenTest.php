@@ -374,7 +374,7 @@ final class AccessTokenTest extends TestCase
                         destinationRoom: 'other-room',
                     ))
                     ->addSipGrant(new SIPGrant(admin: true, call: true))
-                    ->addAgentGrant(new AgentGrant(admin: true, simulationAdmin: true, databaseAdmin: true, dispatchAdmin: true))
+                    ->addAgentGrant(new AgentGrant(admin: true, simulationAdmin: true, dispatchAdmin: true))
                     ->addInferenceGrant(new InferenceGrant(perform: true))
                     ->addObservabilityGrant(new ObservabilityGrant(write: true))
                     ->setSha256('Zm9vYmFy');

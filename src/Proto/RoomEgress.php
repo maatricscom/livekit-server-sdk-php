@@ -26,6 +26,20 @@ class RoomEgress extends \Google\Protobuf\Internal\Message
      * Generated from protobuf field <code>.livekit.AutoTrackEgress tracks = 2;</code>
      */
     protected $tracks = null;
+    /**
+     * room_name is replaced with the room's name
+     *
+     * Generated from protobuf field <code>.livekit.StartEgressRequest room_egress = 4;</code>
+     */
+    protected $room_egress = null;
+    /**
+     * Generated from protobuf field <code>.livekit.ParticipantEgressConfig participant_egress = 5;</code>
+     */
+    protected $participant_egress = null;
+    /**
+     * Generated from protobuf field <code>.livekit.TrackEgressConfig track_egress = 6;</code>
+     */
+    protected $track_egress = null;
 
     /**
      * Constructor.
@@ -36,6 +50,10 @@ class RoomEgress extends \Google\Protobuf\Internal\Message
      *     @type \LiveKit\Proto\RoomCompositeEgressRequest $room
      *     @type \LiveKit\Proto\AutoParticipantEgress $participant
      *     @type \LiveKit\Proto\AutoTrackEgress $tracks
+     *     @type \LiveKit\Proto\StartEgressRequest $room_egress
+     *           room_name is replaced with the room's name
+     *     @type \LiveKit\Proto\ParticipantEgressConfig $participant_egress
+     *     @type \LiveKit\Proto\TrackEgressConfig $track_egress
      * }
      */
     public function __construct($data = null)
@@ -133,6 +151,103 @@ class RoomEgress extends \Google\Protobuf\Internal\Message
     public function setTracks(\LiveKit\Proto\AutoTrackEgress|null $var)
     {
         $this->tracks = $var;
+
+        return $this;
+    }
+
+    /**
+     * room_name is replaced with the room's name
+     *
+     * Generated from protobuf field <code>.livekit.StartEgressRequest room_egress = 4;</code>
+     * @return \LiveKit\Proto\StartEgressRequest|null
+     */
+    public function getRoomEgress()
+    {
+        return $this->room_egress;
+    }
+
+    public function hasRoomEgress()
+    {
+        return isset($this->room_egress);
+    }
+
+    public function clearRoomEgress()
+    {
+        unset($this->room_egress);
+    }
+
+    /**
+     * room_name is replaced with the room's name
+     *
+     * Generated from protobuf field <code>.livekit.StartEgressRequest room_egress = 4;</code>
+     * @param \LiveKit\Proto\StartEgressRequest $var
+     * @return $this
+     */
+    public function setRoomEgress(\LiveKit\Proto\StartEgressRequest|null $var)
+    {
+        $this->room_egress = $var;
+
+        return $this;
+    }
+
+    /**
+     * Generated from protobuf field <code>.livekit.ParticipantEgressConfig participant_egress = 5;</code>
+     * @return \LiveKit\Proto\ParticipantEgressConfig|null
+     */
+    public function getParticipantEgress()
+    {
+        return $this->participant_egress;
+    }
+
+    public function hasParticipantEgress()
+    {
+        return isset($this->participant_egress);
+    }
+
+    public function clearParticipantEgress()
+    {
+        unset($this->participant_egress);
+    }
+
+    /**
+     * Generated from protobuf field <code>.livekit.ParticipantEgressConfig participant_egress = 5;</code>
+     * @param \LiveKit\Proto\ParticipantEgressConfig $var
+     * @return $this
+     */
+    public function setParticipantEgress(\LiveKit\Proto\ParticipantEgressConfig|null $var)
+    {
+        $this->participant_egress = $var;
+
+        return $this;
+    }
+
+    /**
+     * Generated from protobuf field <code>.livekit.TrackEgressConfig track_egress = 6;</code>
+     * @return \LiveKit\Proto\TrackEgressConfig|null
+     */
+    public function getTrackEgress()
+    {
+        return $this->track_egress;
+    }
+
+    public function hasTrackEgress()
+    {
+        return isset($this->track_egress);
+    }
+
+    public function clearTrackEgress()
+    {
+        unset($this->track_egress);
+    }
+
+    /**
+     * Generated from protobuf field <code>.livekit.TrackEgressConfig track_egress = 6;</code>
+     * @param \LiveKit\Proto\TrackEgressConfig $var
+     * @return $this
+     */
+    public function setTrackEgress(\LiveKit\Proto\TrackEgressConfig|null $var)
+    {
+        $this->track_egress = $var;
 
         return $this;
     }

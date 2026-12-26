@@ -23,7 +23,7 @@ class RoomMovedResponse extends \Google\Protobuf\Internal\Message
     /**
      * new reconnect token that can be used to reconnect to the new room
      *
-     * Generated from protobuf field <code>string token = 2;</code>
+     * Generated from protobuf field <code>string token = 2 [(.logger.sensitivity) = SENSITIVITY_SECRET];</code>
      */
     protected $token = '';
     /**
@@ -93,7 +93,7 @@ class RoomMovedResponse extends \Google\Protobuf\Internal\Message
     /**
      * new reconnect token that can be used to reconnect to the new room
      *
-     * Generated from protobuf field <code>string token = 2;</code>
+     * Generated from protobuf field <code>string token = 2 [(.logger.sensitivity) = SENSITIVITY_SECRET];</code>
      * @return string
      */
     public function getToken()
@@ -104,7 +104,7 @@ class RoomMovedResponse extends \Google\Protobuf\Internal\Message
     /**
      * new reconnect token that can be used to reconnect to the new room
      *
-     * Generated from protobuf field <code>string token = 2;</code>
+     * Generated from protobuf field <code>string token = 2 [(.logger.sensitivity) = SENSITIVITY_SECRET];</code>
      * @param string $var
      * @return $this
      */

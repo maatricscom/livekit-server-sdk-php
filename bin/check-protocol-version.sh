@@ -48,7 +48,7 @@ failed=0
 # prevent. It is globbed rather than named: the filename carries a date, and a
 # A missing file is reported as missing rather than as "does not mention", which is
 # what a moved or renamed spec would otherwise look like.
-for file in README.md NOTICE CHANGELOG.md CONTRIBUTING.md docs/design.md; do
+for file in README.md NOTICE CHANGELOG.md CONTRIBUTING.md CLAUDE.md docs/design.md; do
     if [ ! -f "$file" ]; then
         echo "  FAIL ${file} is missing" >&2
         failed=1

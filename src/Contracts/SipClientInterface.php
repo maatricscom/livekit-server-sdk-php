@@ -26,9 +26,10 @@ use LiveKit\Proto\TransferSIPParticipantResponse;
 /**
  * The LiveKit SIP service: trunks, dispatch rules and SIP participants.
  *
- * Covers the 16 live RPCs of livekit.SIP plus the three partial-update convenience
- * wrappers. CreateSIPTrunk is absent on purpose: it is commented out and marked DELETED
- * in livekit_sip.proto at protocol v1.52.0, so its Twirp route no longer exists.
+ * Covers 16 of the 19 live RPCs of livekit.SIP plus the three partial-update convenience
+ * wrappers; the three for sensitive input have no method yet. CreateSIPTrunk is absent on
+ * purpose: it is commented out and marked DELETED in livekit_sip.proto at protocol
+ * v1.52.0, so its Twirp route no longer exists.
  */
 interface SipClientInterface
 {

@@ -29,6 +29,7 @@ final class WebhookEventTypeTest extends TestCase
             'EgressEnded' => 'egress_ended',
             'IngressStarted' => 'ingress_started',
             'IngressEnded' => 'ingress_ended',
+            'AgentJobPending' => 'agent_job_pending',
             'AgentJobStarted' => 'agent_job_started',
             'AgentJobEnded' => 'agent_job_ended',
         ], array_column(WebhookEventType::cases(), 'value', 'name'));

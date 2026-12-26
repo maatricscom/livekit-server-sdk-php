@@ -19,7 +19,7 @@ class TokenSourceResponse extends \Google\Protobuf\Internal\Message
      */
     protected $server_url = '';
     /**
-     * Generated from protobuf field <code>string participant_token = 2;</code>
+     * Generated from protobuf field <code>string participant_token = 2 [(.logger.sensitivity) = SENSITIVITY_SECRET];</code>
      */
     protected $participant_token = '';
 
@@ -62,7 +62,7 @@ class TokenSourceResponse extends \Google\Protobuf\Internal\Message
     }
 
     /**
-     * Generated from protobuf field <code>string participant_token = 2;</code>
+     * Generated from protobuf field <code>string participant_token = 2 [(.logger.sensitivity) = SENSITIVITY_SECRET];</code>
      * @return string
      */
     public function getParticipantToken()
@@ -71,7 +71,7 @@ class TokenSourceResponse extends \Google\Protobuf\Internal\Message
     }
 
     /**
-     * Generated from protobuf field <code>string participant_token = 2;</code>
+     * Generated from protobuf field <code>string participant_token = 2 [(.logger.sensitivity) = SENSITIVITY_SECRET];</code>
      * @param string $var
      * @return $this
      */

@@ -11,7 +11,7 @@ namespace LiveKit;
  */
 final class ProtocolVersion
 {
-    public const string TAG = 'v1.52.0';
+    public const string TAG = 'v1.56.0';
 
-    public const string COMMIT = '92c2e37d499b80eb4371a88f7d702118d4860903';
+    public const string COMMIT = '53ec66058c50efd48fa72c0e352b0d1d5f37a6bf';
 }

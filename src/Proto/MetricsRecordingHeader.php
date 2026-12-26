@@ -56,6 +56,14 @@ class MetricsRecordingHeader extends \Google\Protobuf\Internal\Message
      * Generated from protobuf field <code>bool redaction_enabled = 10;</code>
      */
     protected $redaction_enabled = false;
+    /**
+     * JSON object of session facts for agent evals, at most 16 KiB. Its schema is
+     * evalschema/session-summary.schema.json in livekit/cloud-protocol. The collector
+     * stores it without reading individual keys.
+     *
+     * Generated from protobuf field <code>string session_summary = 11;</code>
+     */
+    protected $session_summary = '';
 
     /**
      * Constructor.
@@ -75,6 +83,10 @@ class MetricsRecordingHeader extends \Google\Protobuf\Internal\Message
      *           session is a simulation; the collector skips PII redaction for it unless redaction_enabled is set
      *     @type bool $redaction_enabled
      *           force PII redaction on for this session (only ever enables, never disables)
+     *     @type string $session_summary
+     *           JSON object of session facts for agent evals, at most 16 KiB. Its schema is
+     *           evalschema/session-summary.schema.json in livekit/cloud-protocol. The collector
+     *           stores it without reading individual keys.
      * }
      */
     public function __construct($data = null)
@@ -305,6 +317,36 @@ class MetricsRecordingHeader extends \Google\Protobuf\Internal\Message
     public function setRedactionEnabled(bool $var)
     {
         $this->redaction_enabled = $var;
+
+        return $this;
+    }
+
+    /**
+     * JSON object of session facts for agent evals, at most 16 KiB. Its schema is
+     * evalschema/session-summary.schema.json in livekit/cloud-protocol. The collector
+     * stores it without reading individual keys.
+     *
+     * Generated from protobuf field <code>string session_summary = 11;</code>
+     * @return string
+     */
+    public function getSessionSummary()
+    {
+        return $this->session_summary;
+    }
+
+    /**
+     * JSON object of session facts for agent evals, at most 16 KiB. Its schema is
+     * evalschema/session-summary.schema.json in livekit/cloud-protocol. The collector
+     * stores it without reading individual keys.
+     *
+     * Generated from protobuf field <code>string session_summary = 11;</code>
+     * @param string $var
+     * @return $this
+     */
+    public function setSessionSummary(string $var)
+    {
+        GPBUtil::checkString($var, true);
+        $this->session_summary = $var;
 
         return $this;
     }

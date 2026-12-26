@@ -13,8 +13,9 @@
 #      closure instead of maintaining a file list by hand.
 #
 #   2. LiveKit's protos declare no php_namespace, so stock protoc squats the
-#      global `Livekit\`, `GPBMetadata\` and `Logger\` roots. We inject PHP
-#      namespace options into a build copy so everything lands under `LiveKit\`.
+#      global `Livekit\`, `GPBMetadata\`, `Logger\` and `Exposure\` roots. We
+#      inject PHP namespace options into a build copy so everything lands under
+#      `LiveKit\`.
 #
 # We deliberately do NOT pass --php_opt=aggregate_metadata. With only the
 # `livekit` prefix it produces a build whose GPBMetadata\Logger\Options::initOnce()
@@ -28,7 +29,7 @@ if ((BASH_VERSINFO[0] < 4)); then
     exit 1
 fi
 
-PROTOCOL_VERSION="v1.52.0"
+PROTOCOL_VERSION="v1.56.0"
 MIN_PROTOC_VERSION="36.2"
 
 REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
@@ -56,10 +57,10 @@ rm -rf "$BUILD_DIR"
 mkdir -p "$BUILD_DIR"
 
 echo "==> Cloning livekit/protocol ${PROTOCOL_VERSION}"
-# Expect git to print `refs/tags/vX <sha> is not a commit!` here, and ignore it.
-# LiveKit's release tags are annotated, so the ref names a tag object rather than
-# a commit, and a --depth 1 pack does not carry enough history for git to follow
-# it while it is writing the ref. The checkout is still the right commit --
+# If git prints `refs/tags/vX <sha> is not a commit!` here, ignore it. The tag is
+# annotated, as LiveKit's releases were up to v1.55.0: the ref names a tag object
+# rather than a commit, and a --depth 1 pack does not carry enough history for git
+# to follow it while it is writing the ref. The checkout is still the right commit --
 # PROTOCOL_COMMIT below is read from the working tree, not from the ref -- and it
 # is reproducible: two runs of this script produce the same COMMIT constant.
 git clone --quiet --depth 1 --branch "$PROTOCOL_VERSION" \
@@ -77,7 +78,7 @@ mkdir -p "$WORK"
 # livekit_rtc.proto is NOT a root but arrives through the closure anyway:
 # livekit_connector_whatsapp.proto imports it for SessionDescription, which
 # AcceptWhatsAppCall carries. That pulls in the signalling messages (JoinRequest,
-# Ping, AddTrackRequest and friends) -- 68 files and about 293K of generated code
+# Ping, AddTrackRequest and friends) -- 73 files and about 311K of generated code
 # this SDK never calls. Count it with:
 #     grep -rl 'source: livekit_rtc.proto' src/Proto metadata | xargs wc -c | tail -1 There is no way to generate one message from a file, and dropping
 # AcceptWhatsAppCall to avoid it would leave the Connector client incomplete, so
@@ -162,6 +163,7 @@ for f in "${FILES[@]}"; do
         livekit)       php_ns='LiveKit\\\\Proto';        meta_ns='GPBMetadata\\\\LiveKit' ;;
         livekit.agent) php_ns='LiveKit\\\\Proto\\\\Agent'; meta_ns='GPBMetadata\\\\LiveKit\\\\Agent' ;;
         logger)        php_ns='LiveKit\\\\Proto\\\\Logger'; meta_ns='GPBMetadata\\\\LiveKit\\\\Logger' ;;
+        exposure)      php_ns='LiveKit\\\\Proto\\\\Exposure'; meta_ns='GPBMetadata\\\\LiveKit\\\\Exposure' ;;
         *) echo "error: unmapped proto package '${package}' in ${f}" >&2; exit 1 ;;
     esac
 
@@ -181,8 +183,8 @@ done
 echo "==> Running protoc"
 
 # Everything is generated into a staging directory and moved into place at the
-# very end. Generating straight into src/Proto meant deleting 360 committed
-# files and then hoping: a protoc that failed, or a Ctrl-C, left the tree empty
+# very end. Generating straight into src/Proto meant deleting every committed
+# file and then hoping: a protoc that failed, or a Ctrl-C, left the tree empty
 # and the package unloadable until someone thought to `git checkout src/Proto`.
 # Nothing below touches src/Proto until the whole generation has succeeded.
 STAGE="${BUILD_DIR}/stage"

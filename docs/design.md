@@ -29,7 +29,7 @@ Packagist as an open-source library.
 | `RoomServiceClient` | 14 methods | full `livekit.RoomService` |
 | `EgressClient` | 10 methods | full `livekit.Egress` |
 | `IngressClient` | 4 methods | full `livekit.Ingress` |
-| `SipClient` | 16 RPCs (+3 convenience wrappers) | full `livekit.SIP` minus the deleted `CreateSIPTrunk` |
+| `SipClient` | 16 RPCs (+3 convenience wrappers) | `livekit.SIP` minus the deleted `CreateSIPTrunk`; the three sensitive-input RPCs that came with v1.56.0 have no method yet |
 | `AgentDispatchClient` | 3 RPCs (+1 convenience wrapper) | full `livekit.AgentDispatchService`; `getDispatch()` is `ListDispatch` filtered by id, since the service has no GetDispatch |
 | `AccessToken` / `TokenVerifier` | — | JWT minting and verification |
 | `WebhookReceiver` | — | signature + body-hash verification |
@@ -72,8 +72,8 @@ protoc 29.3, Go 1.25.5, no protobuf C extension). Facts that drive the design:
    `buf.build/livekit/protocol` is dead: two commits, both 2022-08-21, zero tags. Protos must be pinned
    from a GitHub tag.
 5. **LiveKit protos declare no `php_namespace`.** They set `go_package`, `csharp_namespace` and
-   `ruby_package` only. Stock `protoc` therefore writes into the global `Livekit\`, `GPBMetadata\` and
-   `Logger\` roots.
+   `ruby_package` only. Stock `protoc` therefore writes into the global `Livekit\`, `GPBMetadata\`,
+   `Logger\` and `Exposure\` roots.
 6. **Twirp is trivial on the wire:** `POST {host}/twirp/livekit.{Service}/{Method}`, body is the request
    message, errors are a JSON `{code, msg, meta}` envelope regardless of the request content type.
 
@@ -144,7 +144,7 @@ $livekit->room->createRoom(new CreateRoomOptions(name: 'my-room'));
 
 ### Source of truth
 
-`github.com/livekit/protocol`, pinned to a tag (currently **v1.52.0**), shallow-cloned by the generation
+`github.com/livekit/protocol`, pinned to a tag (currently **v1.56.0**), shallow-cloned by the generation
 script into a temporary directory. Not vendored as a submodule, not sourced from buf.build.
 
 ### Namespace injection
@@ -157,10 +157,11 @@ package:
 | `livekit` | `LiveKit\Proto` | `GPBMetadata\LiveKit` |
 | `livekit.agent` | `LiveKit\Proto\Agent` | `GPBMetadata\LiveKit\Agent` |
 | `logger` | `LiveKit\Proto\Logger` | `GPBMetadata\LiveKit\Logger` |
+| `exposure` | `LiveKit\Proto\Exposure` | `GPBMetadata\LiveKit\Exposure` |
 
-Rationale: stock output squats the **global** `Livekit\`, `GPBMetadata\` and `Logger\` roots, and collides
-with `agence104/livekit-server-sdk` if both are installed — Composer resolves a doubly-claimed PSR-4 prefix
-by merging the directories and using whichever it lists first, silently.
+Rationale: stock output squats the **global** `Livekit\`, `GPBMetadata\`, `Logger\` and `Exposure\` roots,
+and collides with `agence104/livekit-server-sdk` if both are installed — Composer resolves a doubly-claimed
+PSR-4 prefix by merging the directories and using whichever it lists first, silently.
 
 Messages move under this package's own root. Descriptors stay under `GPBMetadata`, which is where a PHP
 consumer of protobuf expects them, but beneath a prefix of this package's own rather than at the bare root.
@@ -426,10 +427,11 @@ $rooms->deleteRoom('my-room');
 - SIP option-name remapping from the Node SDK is preserved: `fromNumber` → `sipNumber`, the positional
   `number` → `sipCallTo`, `participantIdentity` defaults to `sip-participant`, `playDialtone` falls back
   to `playRingtone`.
-- `SipClient` implements the 16 live RPCs plus the Node convenience wrappers
+- `SipClient` implements 16 of the 19 live RPCs plus the Node convenience wrappers
   (`updateSipDispatchRuleFields`, `updateSipInboundTrunkFields`, `updateSipOutboundTrunkFields`).
   **`CreateSIPTrunk` is not implemented** — it is commented out and marked DELETED in the proto at v1.52.0,
-  so a PHP method for it would 404.
+  so a PHP method for it would 404. The three for sensitive input, LiveKit Cloud only and new in v1.56.0, have
+  no method yet.
 - `AgentDispatchClient::getDispatch()` is this package's own convenience over `ListDispatch` filtered by
   id, since `livekit.AgentDispatchService` has no `GetDispatch` rpc. It returns `null` for a dispatch that
   does not exist whether the deployment reports that as an empty list or as a `not_found` error — a

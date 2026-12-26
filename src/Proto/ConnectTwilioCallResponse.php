@@ -20,6 +20,12 @@ class ConnectTwilioCallResponse extends \Google\Protobuf\Internal\Message
      * Generated from protobuf field <code>string connect_url = 1;</code>
      */
     protected $connect_url = '';
+    /**
+     * The LiveKit call ID
+     *
+     * Generated from protobuf field <code>string call_id = 2 [(.logger.name) = "callID"];</code>
+     */
+    protected $call_id = '';
 
     /**
      * Constructor.
@@ -29,6 +35,8 @@ class ConnectTwilioCallResponse extends \Google\Protobuf\Internal\Message
      *
      *     @type string $connect_url
      *           The websocket URL which twilio media stream will connect to
+     *     @type string $call_id
+     *           The LiveKit call ID
      * }
      */
     public function __construct($data = null)
@@ -59,6 +67,32 @@ class ConnectTwilioCallResponse extends \Google\Protobuf\Internal\Message
     {
         GPBUtil::checkString($var, true);
         $this->connect_url = $var;
+
+        return $this;
+    }
+
+    /**
+     * The LiveKit call ID
+     *
+     * Generated from protobuf field <code>string call_id = 2 [(.logger.name) = "callID"];</code>
+     * @return string
+     */
+    public function getCallId()
+    {
+        return $this->call_id;
+    }
+
+    /**
+     * The LiveKit call ID
+     *
+     * Generated from protobuf field <code>string call_id = 2 [(.logger.name) = "callID"];</code>
+     * @param string $var
+     * @return $this
+     */
+    public function setCallId(string $var)
+    {
+        GPBUtil::checkString($var, true);
+        $this->call_id = $var;
 
         return $this;
     }

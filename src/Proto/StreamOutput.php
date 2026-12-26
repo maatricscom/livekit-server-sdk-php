@@ -21,11 +21,17 @@ class StreamOutput extends \Google\Protobuf\Internal\Message
      */
     protected $protocol = 0;
     /**
-     * required
+     * urls or destinations required
      *
-     * Generated from protobuf field <code>repeated string urls = 2;</code>
+     * Generated from protobuf field <code>repeated string urls = 2 [(.exposure.hide) = HIDE_AGENT_TOOLS];</code>
      */
     private $urls;
+    /**
+     * urls or destinations required
+     *
+     * Generated from protobuf field <code>repeated .livekit.StreamDestination destinations = 3;</code>
+     */
+    private $destinations;
 
     /**
      * Constructor.
@@ -36,7 +42,9 @@ class StreamOutput extends \Google\Protobuf\Internal\Message
      *     @type int $protocol
      *           required
      *     @type string[] $urls
-     *           required
+     *           urls or destinations required
+     *     @type \LiveKit\Proto\StreamDestination[] $destinations
+     *           urls or destinations required
      * }
      */
     public function __construct($data = null)
@@ -72,9 +80,9 @@ class StreamOutput extends \Google\Protobuf\Internal\Message
     }
 
     /**
-     * required
+     * urls or destinations required
      *
-     * Generated from protobuf field <code>repeated string urls = 2;</code>
+     * Generated from protobuf field <code>repeated string urls = 2 [(.exposure.hide) = HIDE_AGENT_TOOLS];</code>
      * @return RepeatedField<string>
      */
     public function getUrls()
@@ -83,9 +91,9 @@ class StreamOutput extends \Google\Protobuf\Internal\Message
     }
 
     /**
-     * required
+     * urls or destinations required
      *
-     * Generated from protobuf field <code>repeated string urls = 2;</code>
+     * Generated from protobuf field <code>repeated string urls = 2 [(.exposure.hide) = HIDE_AGENT_TOOLS];</code>
      * @param string[] $var
      * @return $this
      */
@@ -93,6 +101,32 @@ class StreamOutput extends \Google\Protobuf\Internal\Message
     {
         $arr = GPBUtil::checkRepeatedField($var, \Google\Protobuf\Internal\GPBType::STRING);
         $this->urls = $arr;
+
+        return $this;
+    }
+
+    /**
+     * urls or destinations required
+     *
+     * Generated from protobuf field <code>repeated .livekit.StreamDestination destinations = 3;</code>
+     * @return RepeatedField<\LiveKit\Proto\StreamDestination>
+     */
+    public function getDestinations()
+    {
+        return $this->destinations;
+    }
+
+    /**
+     * urls or destinations required
+     *
+     * Generated from protobuf field <code>repeated .livekit.StreamDestination destinations = 3;</code>
+     * @param \LiveKit\Proto\StreamDestination[] $var
+     * @return $this
+     */
+    public function setDestinations(array|RepeatedField $var)
+    {
+        $arr = GPBUtil::checkRepeatedField($var, \Google\Protobuf\Internal\GPBType::MESSAGE, \LiveKit\Proto\StreamDestination::class);
+        $this->destinations = $arr;
 
         return $this;
     }

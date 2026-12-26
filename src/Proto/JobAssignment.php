@@ -23,7 +23,7 @@ class JobAssignment extends \Google\Protobuf\Internal\Message
      */
     protected $url = null;
     /**
-     * Generated from protobuf field <code>string token = 3;</code>
+     * Generated from protobuf field <code>string token = 3 [(.logger.sensitivity) = SENSITIVITY_SECRET];</code>
      */
     protected $token = '';
 
@@ -108,7 +108,7 @@ class JobAssignment extends \Google\Protobuf\Internal\Message
     }
 
     /**
-     * Generated from protobuf field <code>string token = 3;</code>
+     * Generated from protobuf field <code>string token = 3 [(.logger.sensitivity) = SENSITIVITY_SECRET];</code>
      * @return string
      */
     public function getToken()
@@ -117,7 +117,7 @@ class JobAssignment extends \Google\Protobuf\Internal\Message
     }
 
     /**
-     * Generated from protobuf field <code>string token = 3;</code>
+     * Generated from protobuf field <code>string token = 3 [(.logger.sensitivity) = SENSITIVITY_SECRET];</code>
      * @param string $var
      * @return $this
      */

@@ -45,6 +45,12 @@ class DataPacket extends \Google\Protobuf\Internal\Message
      * Generated from protobuf field <code>string participant_sid = 17;</code>
      */
     protected $participant_sid = '';
+    /**
+     * Set by LiveKit services only. LiveKit Cloud drops packets from other participants that set it.
+     *
+     * Generated from protobuf field <code>map<string, bytes> metadata = 19;</code>
+     */
+    private $metadata;
     protected $value;
 
     /**
@@ -75,6 +81,8 @@ class DataPacket extends \Google\Protobuf\Internal\Message
      *           sequence number of reliable packet
      *     @type string $participant_sid
      *           sid of the user that sent the message
+     *     @type array|\Google\Protobuf\Internal\MapField $metadata
+     *           Set by LiveKit services only. LiveKit Cloud drops packets from other participants that set it.
      * }
      */
     public function __construct($data = null)
@@ -558,6 +566,32 @@ class DataPacket extends \Google\Protobuf\Internal\Message
     {
         GPBUtil::checkString($var, true);
         $this->participant_sid = $var;
+
+        return $this;
+    }
+
+    /**
+     * Set by LiveKit services only. LiveKit Cloud drops packets from other participants that set it.
+     *
+     * Generated from protobuf field <code>map<string, bytes> metadata = 19;</code>
+     * @return \Google\Protobuf\Internal\MapField
+     */
+    public function getMetadata()
+    {
+        return $this->metadata;
+    }
+
+    /**
+     * Set by LiveKit services only. LiveKit Cloud drops packets from other participants that set it.
+     *
+     * Generated from protobuf field <code>map<string, bytes> metadata = 19;</code>
+     * @param array|\Google\Protobuf\Internal\MapField $var
+     * @return $this
+     */
+    public function setMetadata(array|\Google\Protobuf\Internal\MapField $var)
+    {
+        $arr = GPBUtil::checkMapField($var, \Google\Protobuf\Internal\GPBType::STRING, \Google\Protobuf\Internal\GPBType::BYTES);
+        $this->metadata = $arr;
 
         return $this;
     }

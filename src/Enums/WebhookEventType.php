@@ -25,6 +25,7 @@ enum WebhookEventType: string
     case EgressEnded = 'egress_ended';
     case IngressStarted = 'ingress_started';
     case IngressEnded = 'ingress_ended';
+    case AgentJobPending = 'agent_job_pending';
     case AgentJobStarted = 'agent_job_started';
     case AgentJobEnded = 'agent_job_ended';
 }

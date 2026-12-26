@@ -13,10 +13,11 @@ and webhooks.
 - **`RoomServiceClient`** — create, list and manage rooms and participants (all 14 `livekit.RoomService` RPCs)
 - **`EgressClient`** — start, update and stop recordings and streams (all 10 `livekit.Egress` RPCs)
 - **`IngressClient`** — bring an RTMP, WHIP or pulled-URL feed into a room (all 4 `livekit.Ingress` RPCs)
-- **`SipClient`** — SIP trunks, dispatch rules and call control (all 16 `livekit.SIP` RPCs)
+- **`SipClient`** — SIP trunks, dispatch rules and call control (16 of the 19 `livekit.SIP` RPCs; the three
+  for sensitive input, LiveKit Cloud only, have no method yet)
 - **`AgentDispatchClient`** — dispatch and manage agent jobs (all 3 `livekit.AgentDispatchService` RPCs)
-- **`ConnectorClient`** — bridge WhatsApp and Twilio calls into rooms (all 5 `livekit.Connector` RPCs,
-  LiveKit Cloud only)
+- **`ConnectorClient`** — bridge WhatsApp and Twilio calls into rooms (LiveKit Cloud only; 5 of the 8
+  `livekit.Connector` RPCs, the other three being ones LiveKit does not support yet)
 - **`AccessToken`** / **`TokenVerifier`** — mint and verify the HS256 JWTs LiveKit uses for room access
 - **`WebhookReceiver`** — verify and parse LiveKit's server-to-server webhooks
 
@@ -1042,7 +1043,7 @@ depends only on which constructs a message first, so it is not something you can
 
 ## Supported LiveKit protocol version
 
-This package is generated from `livekit/protocol` **`v1.52.0`**. To regenerate against a newer tag, see
+This package is generated from `livekit/protocol` **`v1.56.0`**. To regenerate against a newer tag, see
 [`CONTRIBUTING.md`](CONTRIBUTING.md#regenerating-the-protobuf-classes).
 
 ## Contributing

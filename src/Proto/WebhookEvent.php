@@ -17,7 +17,7 @@ class WebhookEvent extends \Google\Protobuf\Internal\Message
     /**
      * one of room_started, room_finished, participant_joined, participant_left, participant_connection_aborted,
      * track_published, track_unpublished, egress_started, egress_updated, egress_ended,
-     * ingress_started, ingress_ended, agent_job_started, agent_job_ended
+     * ingress_started, ingress_ended, agent_job_pending, agent_job_started, agent_job_ended
      *
      * Generated from protobuf field <code>string event = 1;</code>
      */
@@ -89,7 +89,7 @@ class WebhookEvent extends \Google\Protobuf\Internal\Message
      *     @type string $event
      *           one of room_started, room_finished, participant_joined, participant_left, participant_connection_aborted,
      *           track_published, track_unpublished, egress_started, egress_updated, egress_ended,
-     *           ingress_started, ingress_ended, agent_job_started, agent_job_ended
+     *           ingress_started, ingress_ended, agent_job_pending, agent_job_started, agent_job_ended
      *     @type \LiveKit\Proto\Room $room
      *     @type \LiveKit\Proto\ParticipantInfo $participant
      *           set when event is participant_* or track_*
@@ -119,7 +119,7 @@ class WebhookEvent extends \Google\Protobuf\Internal\Message
     /**
      * one of room_started, room_finished, participant_joined, participant_left, participant_connection_aborted,
      * track_published, track_unpublished, egress_started, egress_updated, egress_ended,
-     * ingress_started, ingress_ended, agent_job_started, agent_job_ended
+     * ingress_started, ingress_ended, agent_job_pending, agent_job_started, agent_job_ended
      *
      * Generated from protobuf field <code>string event = 1;</code>
      * @return string
@@ -132,7 +132,7 @@ class WebhookEvent extends \Google\Protobuf\Internal\Message
     /**
      * one of room_started, room_finished, participant_joined, participant_left, participant_connection_aborted,
      * track_published, track_unpublished, egress_started, egress_updated, egress_ended,
-     * ingress_started, ingress_ended, agent_job_started, agent_job_ended
+     * ingress_started, ingress_ended, agent_job_pending, agent_job_started, agent_job_ended
      *
      * Generated from protobuf field <code>string event = 1;</code>
      * @param string $var

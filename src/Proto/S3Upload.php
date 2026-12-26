@@ -15,15 +15,15 @@ use Google\Protobuf\RepeatedField;
 class S3Upload extends \Google\Protobuf\Internal\Message
 {
     /**
-     * Generated from protobuf field <code>string access_key = 1 [(.logger.sensitivity) = SENSITIVITY_SECRET];</code>
+     * Generated from protobuf field <code>string access_key = 1 [(.logger.sensitivity) = SENSITIVITY_SECRET, (.exposure.hide) = HIDE_AGENT_TOOLS];</code>
      */
     protected $access_key = '';
     /**
-     * Generated from protobuf field <code>string secret = 2 [(.logger.sensitivity) = SENSITIVITY_SECRET];</code>
+     * Generated from protobuf field <code>string secret = 2 [(.logger.sensitivity) = SENSITIVITY_SECRET, (.exposure.hide) = HIDE_AGENT_TOOLS];</code>
      */
     protected $secret = '';
     /**
-     * Generated from protobuf field <code>string session_token = 11 [(.logger.sensitivity) = SENSITIVITY_SECRET];</code>
+     * Generated from protobuf field <code>string session_token = 11 [(.logger.sensitivity) = SENSITIVITY_SECRET, (.exposure.hide) = HIDE_AGENT_TOOLS];</code>
      */
     protected $session_token = '';
     /**
@@ -35,7 +35,7 @@ class S3Upload extends \Google\Protobuf\Internal\Message
     /**
      * ExternalID to use when assuming role for upload
      *
-     * Generated from protobuf field <code>string assume_role_external_id = 13 [(.logger.name) = "assumeRoleExternalID", (.logger.sensitivity) = SENSITIVITY_SECRET];</code>
+     * Generated from protobuf field <code>string assume_role_external_id = 13 [(.logger.name) = "assumeRoleExternalID", (.logger.sensitivity) = SENSITIVITY_SECRET, (.exposure.hide) = HIDE_AGENT_TOOLS];</code>
      */
     protected $assume_role_external_id = '';
     /**
@@ -104,7 +104,7 @@ class S3Upload extends \Google\Protobuf\Internal\Message
     }
 
     /**
-     * Generated from protobuf field <code>string access_key = 1 [(.logger.sensitivity) = SENSITIVITY_SECRET];</code>
+     * Generated from protobuf field <code>string access_key = 1 [(.logger.sensitivity) = SENSITIVITY_SECRET, (.exposure.hide) = HIDE_AGENT_TOOLS];</code>
      * @return string
      */
     public function getAccessKey()
@@ -113,7 +113,7 @@ class S3Upload extends \Google\Protobuf\Internal\Message
     }
 
     /**
-     * Generated from protobuf field <code>string access_key = 1 [(.logger.sensitivity) = SENSITIVITY_SECRET];</code>
+     * Generated from protobuf field <code>string access_key = 1 [(.logger.sensitivity) = SENSITIVITY_SECRET, (.exposure.hide) = HIDE_AGENT_TOOLS];</code>
      * @param string $var
      * @return $this
      */
@@ -126,7 +126,7 @@ class S3Upload extends \Google\Protobuf\Internal\Message
     }
 
     /**
-     * Generated from protobuf field <code>string secret = 2 [(.logger.sensitivity) = SENSITIVITY_SECRET];</code>
+     * Generated from protobuf field <code>string secret = 2 [(.logger.sensitivity) = SENSITIVITY_SECRET, (.exposure.hide) = HIDE_AGENT_TOOLS];</code>
      * @return string
      */
     public function getSecret()
@@ -135,7 +135,7 @@ class S3Upload extends \Google\Protobuf\Internal\Message
     }
 
     /**
-     * Generated from protobuf field <code>string secret = 2 [(.logger.sensitivity) = SENSITIVITY_SECRET];</code>
+     * Generated from protobuf field <code>string secret = 2 [(.logger.sensitivity) = SENSITIVITY_SECRET, (.exposure.hide) = HIDE_AGENT_TOOLS];</code>
      * @param string $var
      * @return $this
      */
@@ -148,7 +148,7 @@ class S3Upload extends \Google\Protobuf\Internal\Message
     }
 
     /**
-     * Generated from protobuf field <code>string session_token = 11 [(.logger.sensitivity) = SENSITIVITY_SECRET];</code>
+     * Generated from protobuf field <code>string session_token = 11 [(.logger.sensitivity) = SENSITIVITY_SECRET, (.exposure.hide) = HIDE_AGENT_TOOLS];</code>
      * @return string
      */
     public function getSessionToken()
@@ -157,7 +157,7 @@ class S3Upload extends \Google\Protobuf\Internal\Message
     }
 
     /**
-     * Generated from protobuf field <code>string session_token = 11 [(.logger.sensitivity) = SENSITIVITY_SECRET];</code>
+     * Generated from protobuf field <code>string session_token = 11 [(.logger.sensitivity) = SENSITIVITY_SECRET, (.exposure.hide) = HIDE_AGENT_TOOLS];</code>
      * @param string $var
      * @return $this
      */
@@ -198,7 +198,7 @@ class S3Upload extends \Google\Protobuf\Internal\Message
     /**
      * ExternalID to use when assuming role for upload
      *
-     * Generated from protobuf field <code>string assume_role_external_id = 13 [(.logger.name) = "assumeRoleExternalID", (.logger.sensitivity) = SENSITIVITY_SECRET];</code>
+     * Generated from protobuf field <code>string assume_role_external_id = 13 [(.logger.name) = "assumeRoleExternalID", (.logger.sensitivity) = SENSITIVITY_SECRET, (.exposure.hide) = HIDE_AGENT_TOOLS];</code>
      * @return string
      */
     public function getAssumeRoleExternalId()
@@ -209,7 +209,7 @@ class S3Upload extends \Google\Protobuf\Internal\Message
     /**
      * ExternalID to use when assuming role for upload
      *
-     * Generated from protobuf field <code>string assume_role_external_id = 13 [(.logger.name) = "assumeRoleExternalID", (.logger.sensitivity) = SENSITIVITY_SECRET];</code>
+     * Generated from protobuf field <code>string assume_role_external_id = 13 [(.logger.name) = "assumeRoleExternalID", (.logger.sensitivity) = SENSITIVITY_SECRET, (.exposure.hide) = HIDE_AGENT_TOOLS];</code>
      * @param string $var
      * @return $this
      */

@@ -31,6 +31,10 @@ declares**, and refuses to run otherwise — that refusal is correct, not an obs
 protoc's output differs between versions, and CI's drift job compares against
 committed files.
 
+If it stops at `unmapped proto package`, the closure has reached a package the script
+has no PHP namespace for. Add it beside the others, and to the table in
+`docs/design.md`.
+
 If you need protoc, download the release binary. If you need `livekit/test-server`,
 note that `go install github.com/livekit/livekit/cmd/test-server@<tag>` **cannot
 work** — that module's `go.mod` carries `replace` directives and Go refuses to install
@@ -38,24 +42,39 @@ a package whose module would be read differently as a dependency than as the mai
 module. Clone it and `go build ./cmd/test-server` instead. Expect several hundred
 megabytes of Go modules; ask first if bandwidth is metered.
 
-**5. Update the prose.** `composer check-protocol` names every file that disagrees.
+**5. Compare the two tags for what the regeneration does not show.** v1.56.0 passed
+every test with all of this outstanding, so go through the upstream diff until each
+change in these is either handled or named to the user:
+
+- **The `rpc` lines of the six services.** `protoc` emits no service code, so a new one
+  leaves no trace in `src/Proto`. Adding a method for it is a separate job — see the
+  `livekit-add-rpc` skill — but the "n of m RPCs" in `README.md`, `docs/design.md` and
+  the client's docblock changes now.
+- **`webhook/consts.go`**, which `WebhookEventType` copies.
+- **`auth/grants.go`**, which `src/Grants/` mirrors. A field that was removed stops
+  `generate-jwt-fixtures.go` from compiling; one that was added says nothing.
+- **Fields newly marked `deprecated = true`.** Their generated setters raise
+  `E_USER_DEPRECATED`, so a caller who uses our option for one starts to get it.
+
+**6. Update the prose.** `composer check-protocol` names every file that disagrees.
 Do not edit anything it does not name: mentions of a version as a *historical fact*
 ("the RPC was removed in that release") stay true after a bump, which is why
 `src/Services/SipClient.php` is deliberately not checked.
 
-**6. Run everything.**
+**7. Run everything.**
 
 ```bash
 composer test && composer analyse && composer lint && composer check-protocol
 ```
 
-## What a bump surfaces that nothing else does
+## The guards that fire
 
-`protoc` emits no service code, so a new RPC upstream leaves no trace in `src/Proto`.
-Nothing in the repository notices it. If upstream added one you want, adding it is a
-separate job — see the `livekit-add-rpc` skill.
+Each is telling you something real:
 
-Two guards fire on a bad regeneration, and both are telling you something real:
+- **`SensitiveCredentialsTest`** — a room configuration can carry a new string, or reach
+  a secret in a new place. The configuration rides in an access token its holder can
+  read, so decide which strings are secret from what upstream marks
+  `SENSITIVITY_SECRET`, and teach `SensitiveCredentials` the new place.
 
 - **`ProtoGenerationTest`** — a file in a generated tree was not written by `protoc`.
   Something hand-written got in, and the next generation run will delete it.
@@ -75,7 +94,7 @@ Empty means the committed tree matches the pinned tag byte for byte. A regenerat
 that produces no diff at all is the expected outcome when re-running at the same tag,
 and is worth doing once after any change to the generator itself.
 
-Expect `git` to print `refs/tags/vX ... is not a commit!` during the clone. LiveKit's
-release tags are annotated and a `--depth 1` pack cannot follow the tag object to the
-commit while writing the ref. The checkout is still correct; `PROTOCOL_COMMIT` is read
-from the working tree, not from the ref.
+When a release tag is annotated, `git` prints `refs/tags/vX ... is not a commit!` during
+the clone: a `--depth 1` pack cannot follow the tag object to the commit while writing
+the ref. The checkout is still correct; `PROTOCOL_COMMIT` is read from the working tree,
+not from the ref.
