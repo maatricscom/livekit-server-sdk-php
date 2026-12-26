@@ -32,7 +32,7 @@ use Psr\Http\Message\StreamFactoryInterface;
 final readonly class TwirpClient
 {
     /** The release this is, sent in the User-Agent. ToolingConfigTest holds it to CHANGELOG.md. */
-    public const string VERSION = '0.3.0';
+    public const string VERSION = '0.4.0';
 
     public const string REQUEST_ID_HEADER = 'X-Livekit-Request-Id';
 

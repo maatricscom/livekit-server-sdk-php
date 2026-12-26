@@ -5,7 +5,7 @@ All notable changes to this project are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project
 adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## [Unreleased]: 0.4.0
+## [0.4.0] - 2026-12-26
 
 **Breaking for implementors of two client interfaces.** `SipClientInterface` gains three methods, and
 `EgressClientInterface::updateStream()` a fourth parameter. Every existing call stays as it is. A `match`
@@ -71,7 +71,11 @@ here sends.
   arrived was taken for the whole, so a list could come back short with nothing to show for it. Both are a
   `TwirpException` now, and failover handles them.
 
-## [Unreleased]
+## [0.3.1] - 2026-12-26
+
+Fixes only, and three of them are about credentials, so this one is worth taking soon. The client interfaces
+did not change. What an upgrade can bring to the surface is something that used to go through and should not
+have: a token with no expiry, a credential in a room configuration, an egress enum that does not exist.
 
 ### Security
 
@@ -106,6 +110,9 @@ here sends.
   still go through. It counts as not set now, in every `transferSipParticipant()` and, with
   `waitUntilAnswered`, in `createSipParticipant()` and `acceptWhatsAppCall()`.
 - The `User-Agent` names the release it comes from. Every release until now called itself 0.1.0.
+- The README no longer promises that `performRpc()` to somebody who is not in the room comes back successful and
+  empty. LiveKit Cloud did that in September 2026 and answers `not_found` now, which this package has always
+  thrown as a `TwirpException`.
 - `RoomCompositeOptions::$audioMixing` and a preset in `$encodingOptions` are checked like every other enum.
   A value LiveKit does not define used to be sent; it is a `ConfigurationException` now, on all four egress
   calls that take one.
@@ -313,7 +320,8 @@ Why the package is built and checked the way it is — the generated trees, the 
 is not repeated here. `CONTRIBUTING.md` covers how to work on it and `docs/design.md` records the
 reasoning behind the design.
 
-[Unreleased]: https://github.com/maatricscom/livekit-server-sdk-php/compare/v0.3.0...HEAD
+[0.4.0]: https://github.com/maatricscom/livekit-server-sdk-php/releases/tag/v0.4.0
+[0.3.1]: https://github.com/maatricscom/livekit-server-sdk-php/releases/tag/v0.3.1
 [0.3.0]: https://github.com/maatricscom/livekit-server-sdk-php/releases/tag/v0.3.0
 [0.2.0]: https://github.com/maatricscom/livekit-server-sdk-php/releases/tag/v0.2.0
 [0.1.1]: https://github.com/maatricscom/livekit-server-sdk-php/releases/tag/v0.1.1
