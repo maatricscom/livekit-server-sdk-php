@@ -57,6 +57,7 @@ final class ConnectorClient extends ServiceBase implements ConnectorClientInterf
      * @param string $whatsappApiKey          the calling business's Meta API key
      * @param string $whatsappCloudApiVersion WhatsApp Cloud API version, e.g. '23.0'
      */
+    #[\Override]
     public function dialWhatsAppCall(
         string $whatsappPhoneNumberId,
         string $whatsappToPhoneNumber,
@@ -116,6 +117,7 @@ final class ConnectorClient extends ServiceBase implements ConnectorClientInterf
      * @param string             $whatsappCallId Meta's id for the call
      * @param SessionDescription $sdp            the offer that arrived on Meta's webhook
      */
+    #[\Override]
     public function acceptWhatsAppCall(
         string $whatsappPhoneNumberId,
         #[\SensitiveParameter] string $whatsappApiKey,
@@ -197,6 +199,7 @@ final class ConnectorClient extends ServiceBase implements ConnectorClientInterf
      * @param string             $whatsappCallId Meta's id for the call
      * @param SessionDescription $sdp            the answer from Meta
      */
+    #[\Override]
     public function connectWhatsAppCall(
         string $whatsappCallId,
         SessionDescription $sdp,
@@ -235,6 +238,7 @@ final class ConnectorClient extends ServiceBase implements ConnectorClientInterf
      * @param int|null $disconnectReason a LiveKit\Proto\DisconnectWhatsAppCallRequest\DisconnectReason
      *                                   constant; the server defaults to BUSINESS_INITIATED
      */
+    #[\Override]
     public function disconnectWhatsAppCall(
         string $whatsappCallId,
         #[\SensitiveParameter] string $whatsappApiKey,
@@ -264,6 +268,7 @@ final class ConnectorClient extends ServiceBase implements ConnectorClientInterf
      *
      * @return ConnectTwilioCallResponse carries the WebSocket URL to point Twilio's media stream at
      */
+    #[\Override]
     public function connectTwilioCall(
         int $twilioCallDirection,
         string $roomName,

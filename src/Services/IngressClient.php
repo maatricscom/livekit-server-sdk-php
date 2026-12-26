@@ -23,6 +23,7 @@ final class IngressClient extends ServiceBase implements IngressClientInterface
 {
     private const string SERVICE = 'Ingress';
 
+    #[\Override]
     public function createIngress(CreateIngressOptions $options): IngressInfo
     {
         $request = new CreateIngressRequest();
@@ -77,6 +78,7 @@ final class IngressClient extends ServiceBase implements IngressClientInterface
         );
     }
 
+    #[\Override]
     public function updateIngress(string $ingressId, UpdateIngressOptions $options): IngressInfo
     {
         $request = new UpdateIngressRequest();
@@ -141,6 +143,7 @@ final class IngressClient extends ServiceBase implements IngressClientInterface
      *
      * iterateIngress() and listAllIngress() walk the cursor when that is what you want.
      */
+    #[\Override]
     public function listIngress(?ListIngressOptions $options = null): ListIngressResponse
     {
         return $this->ingressPage($options, $options->pageToken ?? '');
@@ -153,6 +156,7 @@ final class IngressClient extends ServiceBase implements IngressClientInterface
      *
      * @return \Generator<int, IngressInfo, mixed, void>
      */
+    #[\Override]
     public function iterateIngress(?ListIngressOptions $options = null): \Generator
     {
         $token = $options->pageToken ?? '';
@@ -189,6 +193,7 @@ final class IngressClient extends ServiceBase implements IngressClientInterface
      *
      * @return list<IngressInfo>
      */
+    #[\Override]
     public function listAllIngress(?ListIngressOptions $options = null): array
     {
         return iterator_to_array($this->iterateIngress($options), false);
@@ -222,6 +227,7 @@ final class IngressClient extends ServiceBase implements IngressClientInterface
         );
     }
 
+    #[\Override]
     public function deleteIngress(string $ingressId): IngressInfo
     {
         $request = new DeleteIngressRequest();

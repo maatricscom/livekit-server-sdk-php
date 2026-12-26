@@ -45,6 +45,7 @@ final class RoomServiceClient extends ServiceBase implements RoomServiceClientIn
     /** Matches the 16 bytes every other LiveKit SDK puts on a data packet. */
     private const int NONCE_BYTES = 16;
 
+    #[\Override]
     public function createRoom(CreateRoomOptions $options): Room
     {
         $request = new CreateRoomRequest();
@@ -114,6 +115,7 @@ final class RoomServiceClient extends ServiceBase implements RoomServiceClientIn
     /**
      * @return list<Room>
      */
+    #[\Override]
     public function listRooms(?ListRoomsOptions $options = null): array
     {
         $request = new ListRoomsRequest();
@@ -143,6 +145,7 @@ final class RoomServiceClient extends ServiceBase implements RoomServiceClientIn
      * Requires the roomCreate grant — not roomAdmin. This mirrors LiveKit's Node SDK and the
      * server-side check; it looks wrong and is correct.
      */
+    #[\Override]
     public function deleteRoom(string $room): DeleteRoomResponse
     {
         $request = new DeleteRoomRequest();
@@ -160,6 +163,7 @@ final class RoomServiceClient extends ServiceBase implements RoomServiceClientIn
     /**
      * @return list<ParticipantInfo>
      */
+    #[\Override]
     public function listParticipants(string $room): array
     {
         $request = new ListParticipantsRequest();
@@ -182,6 +186,7 @@ final class RoomServiceClient extends ServiceBase implements RoomServiceClientIn
         return $participants;
     }
 
+    #[\Override]
     public function getParticipant(string $room, string $identity): ParticipantInfo
     {
         $request = new RoomParticipantIdentity();
@@ -207,6 +212,7 @@ final class RoomServiceClient extends ServiceBase implements RoomServiceClientIn
      *                                reads this field, which is why getParticipant() has no such
      *                                parameter even though it sends the same message type.
      */
+    #[\Override]
     public function removeParticipant(
         string $room,
         string $identity,
@@ -229,6 +235,7 @@ final class RoomServiceClient extends ServiceBase implements RoomServiceClientIn
         );
     }
 
+    #[\Override]
     public function mutePublishedTrack(
         string $room,
         string $identity,
@@ -250,6 +257,7 @@ final class RoomServiceClient extends ServiceBase implements RoomServiceClientIn
         );
     }
 
+    #[\Override]
     public function updateParticipant(
         string $room,
         string $identity,
@@ -287,6 +295,7 @@ final class RoomServiceClient extends ServiceBase implements RoomServiceClientIn
     /**
      * @param list<string> $trackSids
      */
+    #[\Override]
     public function updateSubscriptions(
         string $room,
         string $identity,
@@ -312,6 +321,7 @@ final class RoomServiceClient extends ServiceBase implements RoomServiceClientIn
      * @param string $data raw bytes of the payload
      * @param int    $kind one of LiveKit\Proto\DataPacket\Kind
      */
+    #[\Override]
     public function sendData(
         string $room,
         string $data,
@@ -349,6 +359,7 @@ final class RoomServiceClient extends ServiceBase implements RoomServiceClientIn
         );
     }
 
+    #[\Override]
     public function updateRoomMetadata(string $room, string $metadata): Room
     {
         $request = new UpdateRoomMetadataRequest();
@@ -367,6 +378,7 @@ final class RoomServiceClient extends ServiceBase implements RoomServiceClientIn
     /**
      * Cloud-only. Forwards a participant's tracks into another room.
      */
+    #[\Override]
     public function forwardParticipant(
         string $room,
         string $identity,
@@ -393,6 +405,7 @@ final class RoomServiceClient extends ServiceBase implements RoomServiceClientIn
     /**
      * Cloud-only. Moves a participant out of the current room and into the destination room.
      */
+    #[\Override]
     public function moveParticipant(
         string $room,
         string $identity,
@@ -427,6 +440,7 @@ final class RoomServiceClient extends ServiceBase implements RoomServiceClientIn
      *                                    place of ClientOptions::$requestTimeout, and an HTTP client
      *                                    with a timeout of its own needs one that is longer still.
      */
+    #[\Override]
     public function performRpc(
         string $room,
         string $destinationIdentity,

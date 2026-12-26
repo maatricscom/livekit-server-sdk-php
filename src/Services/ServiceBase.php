@@ -27,7 +27,7 @@ use Psr\Http\Message\StreamFactoryInterface;
 abstract class ServiceBase
 {
     /** Per-API-call tokens are short-lived; this matches the Node SDK. */
-    public const SERVICE_TOKEN_TTL_SECONDS = 600;
+    public const int SERVICE_TOKEN_TTL_SECONDS = 600;
 
     private readonly ?string $apiKey;
 

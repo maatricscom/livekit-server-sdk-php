@@ -96,6 +96,7 @@ final class SipClient extends ServiceBase implements SipClientInterface
      *
      * @param list<string> $numbers phone numbers this trunk accepts calls for
      */
+    #[\Override]
     public function createSipInboundTrunk(
         string $name,
         array $numbers,
@@ -173,6 +174,7 @@ final class SipClient extends ServiceBase implements SipClientInterface
      * @param string       $address hostname or IP the INVITE is sent to, with no 'sip:' prefix
      * @param list<string> $numbers numbers to place calls from; one is picked at random
      */
+    #[\Override]
     public function createSipOutboundTrunk(
         string $name,
         string $address,
@@ -239,6 +241,7 @@ final class SipClient extends ServiceBase implements SipClientInterface
      * Replaces a SIP inbound trunk wholesale. Fields left unset on $trunk are cleared.
      * Use updateSipInboundTrunkFields() to change only some fields.
      */
+    #[\Override]
     public function updateSipInboundTrunk(string $sipTrunkId, SIPInboundTrunkInfo $trunk): SIPInboundTrunkInfo
     {
         $request = new UpdateSIPInboundTrunkRequest();
@@ -260,6 +263,7 @@ final class SipClient extends ServiceBase implements SipClientInterface
      * Updates only the given fields of a SIP inbound trunk, leaving the rest alone.
      * Sends the 'update' arm of the oneof in livekit.UpdateSIPInboundTrunkRequest.
      */
+    #[\Override]
     public function updateSipInboundTrunkFields(
         string $sipTrunkId,
         SipInboundTrunkUpdateOptions $fields,
@@ -316,6 +320,7 @@ final class SipClient extends ServiceBase implements SipClientInterface
      * Replaces a SIP outbound trunk wholesale. Fields left unset on $trunk are cleared.
      * Use updateSipOutboundTrunkFields() to change only some fields.
      */
+    #[\Override]
     public function updateSipOutboundTrunk(string $sipTrunkId, SIPOutboundTrunkInfo $trunk): SIPOutboundTrunkInfo
     {
         $request = new UpdateSIPOutboundTrunkRequest();
@@ -337,6 +342,7 @@ final class SipClient extends ServiceBase implements SipClientInterface
      * Updates only the given fields of a SIP outbound trunk, leaving the rest alone.
      * Sends the 'update' arm of the oneof in livekit.UpdateSIPOutboundTrunkRequest.
      */
+    #[\Override]
     public function updateSipOutboundTrunkFields(
         string $sipTrunkId,
         SipOutboundTrunkUpdateOptions $fields,
@@ -393,6 +399,7 @@ final class SipClient extends ServiceBase implements SipClientInterface
     }
 
     /** Fetches one SIP inbound trunk, or null when the server returns no trunk. */
+    #[\Override]
     public function getSipInboundTrunk(string $sipTrunkId): ?SIPInboundTrunkInfo
     {
         $request = new GetSIPInboundTrunkRequest();
@@ -410,6 +417,7 @@ final class SipClient extends ServiceBase implements SipClientInterface
     }
 
     /** Fetches one SIP outbound trunk, or null when the server returns no trunk. */
+    #[\Override]
     public function getSipOutboundTrunk(string $sipTrunkId): ?SIPOutboundTrunkInfo
     {
         $request = new GetSIPOutboundTrunkRequest();
@@ -431,6 +439,7 @@ final class SipClient extends ServiceBase implements SipClientInterface
      *
      * @return list<SIPInboundTrunkInfo>
      */
+    #[\Override]
     public function listSipInboundTrunk(?ListSipTrunkOptions $options = null): array
     {
         $request = new ListSIPInboundTrunkRequest();
@@ -468,6 +477,7 @@ final class SipClient extends ServiceBase implements SipClientInterface
      *
      * @return list<SIPOutboundTrunkInfo>
      */
+    #[\Override]
     public function listSipOutboundTrunk(?ListSipTrunkOptions $options = null): array
     {
         $request = new ListSIPOutboundTrunkRequest();
@@ -508,6 +518,7 @@ final class SipClient extends ServiceBase implements SipClientInterface
      *
      * @return list<SIPTrunkInfo>
      */
+    #[\Override]
     public function listSipTrunk(): array
     {
         $response = $this->rpc(
@@ -532,6 +543,7 @@ final class SipClient extends ServiceBase implements SipClientInterface
      * The rpc returns the legacy livekit.SIPTrunkInfo shape for both trunk kinds; that
      * message is deprecated upstream but is still this rpc's response type.
      */
+    #[\Override]
     public function deleteSipTrunk(string $sipTrunkId): SIPTrunkInfo
     {
         $request = new DeleteSIPTrunkRequest();
@@ -560,6 +572,7 @@ final class SipClient extends ServiceBase implements SipClientInterface
      * @param SIPDispatchRule $rule one of dispatch_rule_direct, dispatch_rule_individual
      *                              or dispatch_rule_callee
      */
+    #[\Override]
     public function createSipDispatchRule(
         SIPDispatchRule $rule,
         ?CreateSipDispatchRuleOptions $options = null,
@@ -609,6 +622,7 @@ final class SipClient extends ServiceBase implements SipClientInterface
      * Replaces a SIP dispatch rule wholesale. Fields left unset on $rule are cleared.
      * Use updateSipDispatchRuleFields() to change only some fields.
      */
+    #[\Override]
     public function updateSipDispatchRule(
         string $sipDispatchRuleId,
         SIPDispatchRuleInfo $rule,
@@ -632,6 +646,7 @@ final class SipClient extends ServiceBase implements SipClientInterface
      * Updates only the given fields of a SIP dispatch rule, leaving the rest alone.
      * Sends the 'update' arm of the oneof in livekit.UpdateSIPDispatchRuleRequest.
      */
+    #[\Override]
     public function updateSipDispatchRuleFields(
         string $sipDispatchRuleId,
         SipDispatchRuleUpdateOptions $fields,
@@ -680,6 +695,7 @@ final class SipClient extends ServiceBase implements SipClientInterface
      *
      * @return list<SIPDispatchRuleInfo>
      */
+    #[\Override]
     public function listSipDispatchRule(?ListSipDispatchRuleOptions $options = null): array
     {
         $request = new ListSIPDispatchRuleRequest();
@@ -725,6 +741,7 @@ final class SipClient extends ServiceBase implements SipClientInterface
     }
 
     /** Deletes a SIP dispatch rule and returns the rule as it was. */
+    #[\Override]
     public function deleteSipDispatchRule(string $sipDispatchRuleId): SIPDispatchRuleInfo
     {
         $request = new DeleteSIPDispatchRuleRequest();
@@ -757,6 +774,7 @@ final class SipClient extends ServiceBase implements SipClientInterface
      * @throws \LiveKit\Exceptions\SipCallError when the failure carries a SIP status
      * @throws \LiveKit\Exceptions\TwirpException
      */
+    #[\Override]
     public function createSipParticipant(
         string $sipTrunkId,
         string $number,
@@ -870,6 +888,7 @@ final class SipClient extends ServiceBase implements SipClientInterface
      * @throws \LiveKit\Exceptions\SipCallError when the failure carries a SIP status
      * @throws \LiveKit\Exceptions\TwirpException
      */
+    #[\Override]
     public function transferSipParticipant(
         string $roomName,
         string $participantIdentity,
