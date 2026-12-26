@@ -69,6 +69,19 @@ final class ConfigurationException extends \InvalidArgumentException implements 
         );
     }
 
+    /**
+     * LiveKit reads a blank name as no restriction, so a setting that is missing would turn
+     * a token for one agent into a token for all of them.
+     */
+    public static function blankAgentScope(string $name): self
+    {
+        return new self(sprintf(
+            'AgentEndpointGrant has a blank %1$s, which LiveKit reads as no restriction at all. '
+            . 'Name the one this token is for, or leave %1$s out if it is for every one.',
+            $name
+        ));
+    }
+
     public static function missingHost(): self
     {
         return new self(

@@ -29,6 +29,7 @@ use LiveKit\Proto\SegmentedFileOutput;
 use LiveKit\Proto\StartEgressRequest;
 use LiveKit\Proto\StopEgressRequest;
 use LiveKit\Proto\StorageConfig;
+use LiveKit\Proto\StreamDestination;
 use LiveKit\Proto\StreamOutput;
 use LiveKit\Proto\StreamProtocol;
 use LiveKit\Proto\TemplateSource;
@@ -566,6 +567,28 @@ final class EgressClientTest extends TwirpTestCase
         $this->assertVideoGrant(['roomRecord' => true], $sent);
     }
 
+    public function testUpdateStreamAddsStreamsUnderAnIdOfTheCallersOwn(): void
+    {
+        $this->http->pushResponse($this->protoResponse($this->egressInfo('EG_stream')));
+
+        $this->egressClient()->updateStream('EG_stream', addDestinations: [
+            new StreamDestination()->setId('main')->setUrl('rtmp://main.example/live/KEY'),
+            new StreamDestination()->setId('backup')->setUrl('rtmp://backup.example/live/KEY'),
+        ]);
+
+        // The whole request, so that a list written under another's name would show.
+        self::assertSame(
+            [
+                'egressId' => 'EG_stream',
+                'addDestinations' => [
+                    ['id' => 'main', 'url' => 'rtmp://main.example/live/KEY'],
+                    ['id' => 'backup', 'url' => 'rtmp://backup.example/live/KEY'],
+                ],
+            ],
+            json_decode($this->decodeRequest(UpdateStreamRequest::class)->serializeToJsonString(), true),
+        );
+    }
+
     public function testUpdateStreamDefaultsBothUrlListsToEmpty(): void
     {
         $this->http->pushResponse($this->protoResponse($this->egressInfo('EG_stream_empty')));
@@ -582,6 +605,7 @@ final class EgressClientTest extends TwirpTestCase
         self::assertSame('EG_stream_empty', $request->getEgressId());
         self::assertSame([], $this->stringsIn($request->getAddOutputUrls()));
         self::assertSame([], $this->stringsIn($request->getRemoveOutputUrls()));
+        self::assertCount(0, $request->getAddDestinations());
 
         $this->assertVideoGrant(['roomRecord' => true], $sent);
     }
